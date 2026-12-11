@@ -3,6 +3,8 @@
 把你的 AI 做成《新世紀福音戰士》的 MAGI。貼一段 prompt 給 AI，就能做出自己的 agent 面板。
 Turn your AI agents into the MAGI from Evangelion. Paste one prompt into your AI and it builds the panel.
 
+三個到九個 AI 都可以，版面會自己重排。Three to nine AIs; the layout rearranges itself.
+
 ![MAGI 面板](preview.png)
 
 **[中文 prompt](PROMPT.zh.md)** · **[English prompt](PROMPT.en.md)**
