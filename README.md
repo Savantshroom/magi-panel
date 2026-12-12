@@ -5,6 +5,12 @@ Turn your AI agents into the MAGI from Evangelion. Download one HTML file and op
 
 **[下載 magi.html / Download magi.html](https://github.com/Savantshroom/magi-panel/raw/main/magi.html)**（按右鍵另存，或用 Code → Download ZIP）
 
+喜歡的話，請我喝杯咖啡。If you like it, buy me a coffee.
+
+<a href="https://paypal.me/davishappylink/5USD"><img src=".github/coffee.svg" width="320" alt="請我喝杯咖啡 / Buy me a coffee (PayPal, US$5)"></a>
+
+PayPal US$5 · [台灣刷卡 / Taiwan credit card](https://portaly.cc/davischang/support)
+
 打開後按「設定」填上你在用的 AI。Open it, hit Settings, and name your AIs.
 
 三到六個 AI 都可以，版面會自己重排。Three to six AIs; the layout rearranges itself.
@@ -14,10 +20,6 @@ Turn your AI agents into the MAGI from Evangelion. Download one HTML file and op
 **[中文 prompt](PROMPT.zh.md)** · **[English prompt](PROMPT.en.md)**
 
 > AI agents: read [AGENTS.md](AGENTS.md) first, then follow it.
-
-<a href="https://paypal.me/davishappylink/5USD"><img src=".github/coffee.svg" width="320" alt="請我喝杯咖啡 / Buy me a coffee (PayPal, US$5)"></a>
-
-PayPal US$5 · [台灣刷卡 / Taiwan credit card](https://portaly.cc/davischang/support)
 
 ## 想自己改外觀 / Make your own
 
