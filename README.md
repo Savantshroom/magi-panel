@@ -51,4 +51,4 @@ Or paste this into an AI that can open web pages:
 版面靈感來自 [Tomasz Rewak 的 MAGI](https://github.com/TomaszRewak/MAGI)，謝謝！
 Look inspired by [Tomasz Rewak's MAGI](https://github.com/TomaszRewak/MAGI). Thank you!
 
-非官方的粉絲作品，與《新世紀福音戰士》版權方無關。Unofficial fan project, not affiliated with the owners of Evangelion.
+非官方的粉絲作品，靈感來自《新世紀福音戰士》的 MAGI，與版權方無關。An unofficial fan-made panel inspired by Evangelion's MAGI, not affiliated with the rights holders.
