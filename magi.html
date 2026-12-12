@@ -180,6 +180,8 @@ var AGENTS = {
   @media (prefers-reduced-motion: reduce) {
     .s-busy .bg, .s-busy .tx, .chip.s-busy, .seal.think, .stamp, .flash { animation: none !important; }
   }
+  #setup .tip { margin: 18px 0 0; text-align: center; }
+  #setup .tip a { color: #ff8c00; }
 </style>
 </head>
 <body>
@@ -224,6 +226,7 @@ var AGENTS = {
       <div class="small" data-i18n="setupHint"></div>
       <div class="bar"><button type="submit" data-i18n="saveBtn"></button><button type="button" id="setupCancel" data-i18n="cancel"></button></div>
     </form>
+    <p class="small tip">☕ <span data-i18n="tip"></span><a href="https://paypal.me/davishappylink/5USD" target="_blank" rel="noopener noreferrer">PayPal US$5</a> · <a href="https://portaly.cc/davischang/support" target="_blank" rel="noopener noreferrer" data-i18n="tipTw"></a></p>
   </section>
 
   <div id="list"></div>
@@ -344,7 +347,7 @@ var AGENTS = {
       needName: "每一列都要有名字；不要的那一列請移除。",
       confirmRemove: function (names) { return "移除「" + names + "」會一併刪掉它的狀態和事項，確定？"; },
       confirmRecast: "第 1～3 格換了 AI，換掉的那一席這一輪的票會清掉，確定？",
-      listSep: "、", setupSaved: "已儲存設定",
+      listSep: "、", setupSaved: "已儲存設定", tip: "喜歡的話，請我喝杯咖啡：", tipTw: "台灣刷卡",
 
       support: "支援",
       lastUpdate: "最後更新：", never: "還沒有",
@@ -457,7 +460,7 @@ var AGENTS = {
       needName: "Every row needs a name. Remove the rows you don't want.",
       confirmRemove: function (names) { return "Removing " + names + " also deletes its status and items. Continue?"; },
       confirmRecast: "A different AI now plays a sage, so that seat's vote in this round is cleared. Continue?",
-      listSep: ", ", setupSaved: "Settings saved",
+      listSep: ", ", setupSaved: "Settings saved", tip: "Buy me a coffee: ", tipTw: "Taiwan card",
 
       support: "SUPPORT",
       lastUpdate: "Last updated: ", never: "never",
