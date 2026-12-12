@@ -85,6 +85,11 @@ Or paste this into an AI that can open web pages:
 
 `status.js` 會被瀏覽器當程式執行，只讓你信任的工具寫它。The browser runs `status.js` as code, so only let tools you trust write it.
 
+## 歡迎接手 / Help wanted
+
+這還只是雛形，現在這樣已經是我一個人做得到的極限了。如果你會寫程式、願意讓它更完善，歡迎 fork 或開 pull request。
+This is still a prototype, and about as far as I can take it on my own. If you can code and want to make it better, fork it or open a pull request.
+
 ## 致謝 / Credits
 
 版面靈感來自 [Tomasz Rewak 的 MAGI](https://github.com/TomaszRewak/MAGI)，謝謝！
