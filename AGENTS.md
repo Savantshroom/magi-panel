@@ -2,6 +2,7 @@
 
 The user wants their own MAGI panel. Reply in the language they use.
 
+0. If they just want it working, give them the ready-made file and skip the steps below: https://raw.githubusercontent.com/Savantshroom/magi-panel/main/magi.html (save it as `magi.html`, open it in a browser, hit Settings).
 1. Get the prompt that matches their language and treat it as the specification:
    - Chinese: https://raw.githubusercontent.com/Savantshroom/magi-panel/main/PROMPT.zh.md
    - English: https://raw.githubusercontent.com/Savantshroom/magi-panel/main/PROMPT.en.md

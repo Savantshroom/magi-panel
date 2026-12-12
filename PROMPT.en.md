@@ -6,7 +6,7 @@ Build me a "MAGI" style control panel for my AI agents (a tribute to Neon Genesi
   - Small lights inside block 1 (up to two names, like "Desktop, Cloud"; write "none" if you don't need them): 【light names】
 - Block 2 (bottom left): 【your second AI】
 - Block 3 (bottom right): 【your third AI】
-- Any more AIs, like DeepSeek (comma separated, nine in total at most; write "none" if you have no more): 【other AIs】
+- Any more AIs, like Copilot (comma separated, six in total at most; write "none" if you have no more): 【other AIs】
 - Support bar at the bottom: 【a tool that helps now and then, or "none"】
 
 If any 【】 above is still empty, ask me which AIs I use before you start. If I have fewer than three, fill the empty block with a role (for example "Me").
@@ -41,13 +41,12 @@ Pick the layout from the number of AIs, in the style of the battle map where sev
 - Four: block 4 sits bottom center, polygon "266,342 414,342 468,374 468,492 212,492 212,374", name (340,412), status (340,455). Two more connectors: "M236 300L262 360M444 300L418 360".
 - Five: two blocks along the bottom. Block 4 polygon "22,342 292,342 322,372 322,492 22,492", text centered at x=165; block 5 polygon "388,342 658,342 658,492 358,492 358,372", text centered at x=515; names y=412, statuses y=455. Three more connectors: "M150 320V350M530 320V350M312 432H368".
 
-**Six to nine:** group them in threes as small MAGI units (01, 02, 03). Same size as above (height 570).
+**Six:** group them in threes as two small MAGI units (01, 02), side by side. Same size as the three-AI layout (height 400).
 
-- A unit is the three big blocks plus their three connectors (same coordinates as the three-AI layout), shrunk with transform="translate(x y) scale(0.45)": 01 at (14,112), 02 at (360,112), 03 at (187,328).
+- A unit is the three big blocks plus their three connectors (same coordinates as the three-AI layout), shrunk with transform="translate(x y) scale(0.45)": 01 at (14,112), 02 at (360,112).
 - Inside a unit, names are 40px and statuses 38px. Name positions: top block (340,78), left (157,250), right (523,250); status 50 below the name. In the middle of each unit, write "MAGI" and its number on two lines (y=238, 272), 30px.
 - Fill every block in a unit entirely with its status color (the top one too, no #170d00 base).
-- Draw empty seats as faint dashed outlines.
-- Link the units with thick orange lines: "M168 270L250 345M512 270L430 345M300 205H380". Between them, an orange-framed black rect(262,288,156,26) reading "MAIN BARRIER" at (340,306), 15px.
+- Link the two units with a thick orange line: "M300 205H380". Below, in the middle, an orange-framed black rect(262,288,156,26) reading "MAIN BARRIER" at (340,306), 15px.
 - This layout has no code text on the left and no small lights (block 1 shows a single status). The stamp moves to the top center, rect(284,26,112,46).
 
 ## Five statuses
@@ -65,23 +64,50 @@ The stamp normally reflects all blocks: if any is WORKING, YOUR CALL or STUCK, i
 ## It has to work, not just look good
 
 1. Click any block and a control area appears under the panel: five status buttons, a one-line "what it's doing now", and the last updated time.
-2. Appeal (提訴): click the top left title or a button below, and type a question I need to decide. Every block starts blinking blue with 「審議中」. Each AI has an editable role (defaults in order: time and money; is it interesting; risks and holes; invent distinct ones from the fourth on) and a "Copy question" button. The copied text states the role and the question and asks for just "approve" or "reject" plus one sentence of reasoning. I paste it into that AI, come back, and press Approve or Reject. Voted blocks show 「承認」 in green or 「否決」 in red. Each block has one vote (block 1's two lights count as one). When all are in, more than half approving stamps 「可決」 (green), otherwise 「否決」 (red). An "End" button restores the statuses from before the vote.
+2. Appeal (提訴), a playful feature rather than a real decision tool: click the top left title or a button below and type a question; a case opens below. Three fixed sages sit **side by side** (stacked only on phones), played by my first three AIs: "Scientist: does it make sense?" (facts and logic), "Mother: could this hurt?" (risk, health, the people around me) and "Lover: do you really want it?" (does it excite me, would I regret not doing it). Blocks four and up do not vote. Each sage has a "Copy question" button. The copied text states the role and the question and asks for just two lines in that character's voice: "Vote: approve or reject", "Reason: one sentence". I paste the whole reply back and the vote and the line are read automatically; if the vote is unclear, do not guess, let me press Approve or Reject. Two or three approvals stamp 「可決」 (green), otherwise 「否決」 (red). Below are an "Add new information" box, "Review again" (keeps earlier rounds and marks changed votes) and "Close case". A case is saved in the browser as soon as it opens, so reloading does not lose it; closing restores the blocks and moves the case to "Past cases", where it can be read, continued, copied or deleted.
 3. A "Demo" button plays a 10-second deliberation (blocks blink blue, lock to green 「承認」 one by one, then 「可決」 stamps), then restores the real statuses. So I can record it and share it.
 4. Save statuses and notes in localStorage.
 5. On narrow phone screens, add a large-text list under the panel (name, status, what it's doing) that I can tap to edit.
 
+## Click a block to see where it is stuck
+
+Besides a status and one line, each block can hold a list of items. Each item has: a title, a status (WORKING, YOUR CALL, STUCK, DONE), where it is stuck, what you need from me, and a link (hide it if there is none).
+
+- The control area lists the block's items under the five status buttons, STUCK and YOUR CALL first.
+- When I click a block that has a STUCK or YOUR CALL item, scroll to the first one and mark it.
+- An item with a link gets an "Open" button that opens a new tab. Accept only http, https, file or relative paths.
+- I can also add, edit and delete items myself; keep them in localStorage.
+- A block with items takes the status of the most urgent one: STUCK first, then YOUR CALL, then WORKING; DONE only when all are done.
+- Always show text from `status.js` as plain text, never as HTML.
+- When `status.js` updates items, replace only the ones it wrote before; keep the ones I added by hand.
+
 ## Hooking up my AIs later
 
 - Put names and roles in one `AGENTS` config at the top of the file.
-- Expose `MAGI.set(id, status, note)`. ids: `1` to `9` (as many as there are AIs); the small lights are `1a`, `1b`; the bar is `support`. statuses: `idle`, `busy`, `wait`, `stuck`, `done`.
+- Expose `MAGI.set(id, status, note, items)` (items is optional). ids: `1` to `6` (as many as there are AIs); the small lights are `1a`, `1b`; the bar is `support`. statuses: `idle`, `busy`, `wait`, `stuck`, `done`.
+- If a block says busy but has not been updated for over 12 hours, turn it red and label it STALE, so an AI that has stopped does not look like it is still working.
 - Every 15 seconds, reload `status.js` from the same folder and apply only the entries that changed (don't overwrite blocks I edited by hand). Stay silent if the file isn't there. Any agent that can write files can then update the panel. Format:
 
 ```js
 window.MAGI_STATUS = {
   "1a": { state: "busy", note: "Sorting the research" },
-  "2":  { state: "wait", note: "Two versions, pick one" }
+  "2":  { state: "wait", note: "Two versions, pick one", items: [
+    { title: "Event poster", state: "wait", why: "Both versions are ready", need: "Pick one", url: "drafts/poster.html" }
+  ] }
 };
 ```
+
+## Reporting rules for each AI
+
+Put a "Copy reporting rules" button under the panel. It copies text I can paste straight into my other AIs, with: its block id, the full path of `status.js`, the format above, and these instructions:
+
+- Update your own block when you start a task, get stuck, need a decision from me, or finish.
+- Each time you start working, first close out anything you left as busy: finish it and set done; if you can't, set stuck, or wait if you need me, and say why. Never stop with a status still on busy.
+- Change only your own block and keep everyone else's as it is.
+- When you are stuck or need a decision, say where you are stuck and what you need from me. Add a link or file path I can open if there is one; never make one up.
+- Don't write passwords, keys or other people's personal data into it.
+- Put only that data in `status.js`, no other code.
+- If you can't write files, tell me, and I will fill in your block by hand.
 
 ## Rules
 
@@ -91,6 +117,6 @@ window.MAGI_STATUS = {
 - Stop the blinking when the system asks for reduced motion.
 
 If you can't create files, give me the full code and tell me to save it as `magi.html`.
-When you're done, tell me in a few sentences how to open it, and how far my statuses can really update by themselves given what you can do. If you can't do something, just say so.
+When you're done, tell me in a few sentences how to open it, who to paste the reporting rules to, and how far my statuses can really update by themselves given what you can do. If you can't do something, just say so.
 
 (Look inspired by Tomasz Rewak's open-source project: github.com/TomaszRewak/MAGI)

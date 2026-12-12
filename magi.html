@@ -1,0 +1,1808 @@
+<!DOCTYPE html>
+<!--
+  MAGI panel. Unofficial, fan-made.
+  Layout inspired by Tomasz Rewak's MAGI: github.com/TomaszRewak/MAGI
+  Project: github.com/Savantshroom/magi-panel
+-->
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script>
+/* ============ 預設陣容 / Default lineup ============
+   不用改程式：按畫面上的「設定」就能改，存過的設定會蓋掉這裡。
+   No need to edit code: use the Settings button. Saved settings override this.
+   cells：AI 名字，三到六個。 AI names, three to six.
+   lights：第 1 格的小燈，最多兩個；不需要就寫 []。 Small lights in block 1, up to two; [] for none.
+   support：底部支援條；不需要就寫 ""。 Support bar; "" for none.
+   ================================================== */
+var AGENTS = {
+  cells: [
+    { name: "Claude",  lights: { zh: ["電腦版", "雲端版"], en: ["Desktop", "Cloud"] } },
+    { name: "ChatGPT" },
+    { name: "Gemini" }
+  ],
+  support: ""
+};
+</script>
+<title>MAGI</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 12px; background: #000; color: #fff;
+    font: bold 16px/1.5 Helvetica, Arial, "Hiragino Mincho ProN", "Songti TC", "Noto Serif TC", serif;
+  }
+  main { max-width: 900px; margin: 0 auto; }
+  .kanji { font-family: "Hiragino Mincho ProN", "Songti TC", "Noto Serif TC", serif; font-weight: 900; }
+  .mono { font-family: Menlo, Consolas, monospace; font-weight: normal; }
+
+  /* ---------- SVG ---------- */
+  svg#panel { display: block; width: 100%; height: auto; user-select: none; -webkit-user-select: none; }
+  svg text { font-family: Helvetica, Arial, "Hiragino Mincho ProN", "Songti TC", "Noto Serif TC", serif; font-weight: bold; }
+  svg text.kanji { font-family: "Hiragino Mincho ProN", "Songti TC", "Noto Serif TC", serif; font-weight: 900; }
+  svg text.mono { font-family: Menlo, Consolas, monospace; font-weight: normal; }
+  svg text.times { font-family: "Times New Roman", Times, serif; }
+  .click { cursor: pointer; }
+  .click:focus { outline: none; }
+  .click:focus-visible .bg, .selected .bg { stroke: #fff; }
+
+  .bg { fill: #000; stroke: #ff8d00; stroke-width: 3; }
+  .tx { fill: #ff8d00; }
+  .s-busy .bg { fill: #3caee0; animation: blink-bg .9s steps(1, end) infinite; animation-delay: var(--phase, 0ms); }
+  .s-busy .tx { fill: #000;    animation: blink-tx .9s steps(1, end) infinite; animation-delay: var(--phase, 0ms); }
+  .s-wait .bg { fill: url(#stripe); }
+  .s-wait .tx { fill: #000; }
+  .s-stuck .bg { fill: #a41413; }
+  .s-stuck .tx { fill: #fff; }
+  .s-done .bg { fill: #52e691; }
+  .s-done .tx { fill: #000; }
+  @keyframes blink-bg { 0% { fill: #3caee0; } 50% { fill: #000; } }
+  @keyframes blink-tx { 0% { fill: #000; } 50% { fill: #3caee0; } }
+
+  .support .bg { stroke: #888; stroke-width: 1.5; stroke-dasharray: 6 4; }
+  .support.s-idle .tx { fill: #888; }
+
+  .seal rect { fill: #000; stroke-width: 2; }
+  .seal.think rect { stroke: #ff8d00; } .seal.think text { fill: #ff8d00; }
+  .seal.think { animation: blink-op .9s steps(1, end) infinite; animation-delay: var(--phase, 0ms); }
+  .seal.idle rect { stroke: #888; }     .seal.idle text { fill: #888; }
+  .seal.pass rect { stroke: #52e691; fill: #52e691; } .seal.pass rect.in { stroke: #000; } .seal.pass text { fill: #000; }
+  .seal.fail rect { stroke: #a41413; fill: #a41413; } .seal.fail rect.in { stroke: #fff; } .seal.fail text { fill: #fff; }
+  @keyframes blink-op { 0% { opacity: 1; } 50% { opacity: .25; } }
+  .stamp { transform-box: fill-box; transform-origin: center; animation: stamp .6s ease-out; }
+  @keyframes stamp { 0% { transform: scale(1); } 40% { transform: scale(1.7); } 100% { transform: scale(1); } }
+  .flash { fill: #fff; opacity: 0; pointer-events: none; animation: flash .5s ease-out; }
+  @keyframes flash { 0% { opacity: .75; } 100% { opacity: 0; } }
+
+  /* ---------- 面板下方 ---------- */
+  .bar { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; align-items: center; }
+  button, .btn, input, select, textarea {
+    font: inherit; font-size: 16px; background: #000; color: #ff8d00;
+    border: 2px solid #ff8d00; border-radius: 0; padding: 8px 12px;
+  }
+  button, .btn, select { cursor: pointer; }
+  .btn { display: inline-block; text-decoration: none; }
+  input, textarea { color: #fff; width: 100%; min-width: 0; }
+  button:disabled { opacity: .35; cursor: default; }
+  :focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+  .small { font-size: 13px; color: #888; }
+  section.box { border: 2px solid #ff8d00; padding: 12px; margin: 12px 0; }
+  section.box h2 { margin: 0 0 8px; font-size: 20px; color: #ff8d00; overflow-wrap: anywhere; }
+  section.box h3 { margin: 16px 0 6px; font-size: 16px; color: #ff8d00; }
+  .head { display: flex; justify-content: space-between; gap: 8px; align-items: flex-start; }
+  label.field { display: block; margin: 8px 0; font-size: 14px; color: #888; }
+  label.field > input, label.field > select { display: block; margin-top: 2px; }
+
+  .row { display: flex; gap: 8px; margin: 8px 0; align-items: center; }
+  .row input { flex: 1; }
+  .row .num { color: #ff8d00; min-width: 1.2em; text-align: right; }
+
+  .chip { border: 2px solid #ff8d00; background: #000; color: #ff8d00; }
+  .chip.s-busy { background: #3caee0; color: #000; animation: chip-busy .9s steps(1, end) infinite; animation-delay: var(--phase, 0ms); }
+  .chip.s-wait { background: repeating-linear-gradient(45deg, #ff8d00 0 8px, #ffab33 8px 16px); color: #000; }
+  .chip.s-stuck { background: #a41413; color: #fff; }
+  .chip.s-done { background: #52e691; color: #000; }
+  @keyframes chip-busy { 0% { background: #3caee0; color: #000; } 50% { background: #000; color: #3caee0; } }
+  button.on { border-color: #fff; box-shadow: 0 0 0 2px #fff inset; }
+  button.on:disabled { opacity: 1; }
+
+  .item { border: 2px solid #277547; padding: 10px; margin: 8px 0; overflow-wrap: anywhere; white-space: pre-wrap; }
+  .item.stuck { border-color: #a41413; }
+  .item.wait { border-color: #ff8d00; }
+  .item.busy { border-color: #3caee0; }
+  .item.done { border-color: #277547; }
+  .item.flag { outline: 3px solid #fff; outline-offset: 2px; background: #170d00; }
+  .item .chip { display: inline-block; padding: 0 8px; margin-right: 8px; font-size: 14px; }
+  .item .bar { margin: 8px 0 0; white-space: normal; }
+
+  /* ---------- 三賢人表決 ---------- */
+  .vote-area { margin: 12px 0; font-family: -apple-system, "PingFang TC", "Microsoft JhengHei", Helvetica, Arial, sans-serif; font-weight: normal; line-height: 1.6; }
+  .vote-area button, .vote-area input, .vote-area textarea { border-width: 1px; }
+  .case { border: 2px solid #ff8d00; }
+  .case-top { margin: 0; padding: 18px 22px; border-bottom: 1px solid #5a3a10; }
+  #voteForm { border-bottom: 0; }
+  .meta { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; color: #999; font-size: 14px; }
+  .q { font-size: 22px; margin-top: 4px; overflow-wrap: anywhere; }
+  .extra { color: #999; font-size: 14px; overflow-wrap: anywhere; }
+  .record { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 14px; color: #bbb; margin-top: 10px; }
+  .vote-area button.link { border: 0; background: none; color: #999; padding: 0; font-size: 14px; text-align: left; overflow-wrap: anywhere; }
+
+  .seats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border-bottom: 1px solid #3a2a12; }
+  .seat { min-width: 0; padding: 18px 14px; text-align: center; overflow-wrap: anywhere; border-left: 1px solid #3a2a12; }
+  .seat:first-child { border-left: 0; }
+  .seat .role { color: #ff8d00; font-size: 19px; font-weight: 700; }
+  .seat .ask { font-size: 14px; }
+  .seat .who { color: #777; font-size: 13px; }
+  .ballot { font-size: 22px; padding: 8px 0; margin: 12px 0 10px; }
+  .ballot.yes { background: #52e691; color: #000; }
+  .ballot.no { background: #a41413; color: #fff; }
+  .seat .changed { color: #ff8d00; font-size: 13px; margin-bottom: 6px; }
+  .seat .why { font-size: 15px; margin: 8px 0 6px; }
+  .seat .warn { color: #ffab33; font-size: 13px; }
+  .pick { display: flex; gap: 8px; margin: 12px 0 8px; }
+  .pick button { flex: 1; min-width: 0; font-size: 18px; }
+  button.yes.on { background: #52e691; color: #000; }
+  button.no.on { background: #a41413; color: #fff; }
+  .seat input, .seat textarea { display: block; margin-top: 8px; font-size: 14px; }
+  .seat textarea { resize: vertical; }
+  .seat > button { display: block; width: 100%; margin-top: 8px; font-size: 14px; padding: 6px 10px; }
+  .vote-area .seat > button.link { text-align: center; font-size: 13px; }
+
+  .verdict { display: flex; justify-content: center; padding: 18px 22px; background: #170d00; border-bottom: 1px solid #5a3a10; }
+  .verdict-stamp { width: 150px; border: 4px double #52e691; color: #52e691; font-size: 28px; text-align: center; letter-spacing: 6px; padding: 4px 0; }
+  .verdict-stamp small { display: block; font: normal 13px -apple-system, Helvetica, Arial, sans-serif; letter-spacing: 0; color: #bbb; }
+  .verdict-stamp.fail { border-color: #a41413; background: #a41413; color: #fff; }
+  .verdict-stamp.fail small { color: #fff; }
+
+  .act { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 10px; padding: 16px 22px; }
+  .act input { flex: 1 1 200px; width: auto; }
+  .act .progress { flex: 1; color: #999; font-size: 14px; }
+  .act button { white-space: nowrap; }
+  .vote-area button.primary { background: #ff8d00; color: #000; font-weight: 700; }
+  .foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; margin-top: 12px; }
+  .foot-right { display: flex; gap: 16px; margin-left: auto; }
+  .past { border-top: 1px solid #3a2a12; padding: 8px 0; margin-top: 8px; }
+
+  @media (max-width: 640px) {
+    .seats { grid-template-columns: minmax(0, 1fr); }
+    .seat { border-left: 0; border-top: 1px solid #3a2a12; }
+    .seat:first-child { border-top: 0; }
+  }
+
+  #list { display: none; }
+  #list button { display: block; width: 100%; text-align: left; margin: 8px 0; font-size: 22px; overflow-wrap: anywhere; }
+  #list button span { display: block; font-size: 17px; }
+  @media (max-width: 640px) { #list { display: block; } }
+
+  #toast { position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%); background: #52e691; color: #000; padding: 8px 16px; max-width: 92vw; }
+  [hidden] { display: none !important; }
+
+  @media (prefers-reduced-motion: reduce) {
+    .s-busy .bg, .s-busy .tx, .chip.s-busy, .seal.think, .stamp, .flash { animation: none !important; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <svg id="panel" viewBox="0 0 680 400" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <pattern id="stripe" patternUnits="userSpaceOnUse" width="16" height="16" patternTransform="rotate(45)">
+        <rect width="16" height="16" fill="#ff8d00"/>
+        <rect width="8" height="16" fill="#ffab33"/>
+      </pattern>
+      <pattern id="scan" patternUnits="userSpaceOnUse" width="4" height="4">
+        <rect y="0" width="4" height="1.3" fill="#000" opacity=".28"/>
+        <rect y="2" width="4" height="1" fill="#fff" opacity=".03"/>
+      </pattern>
+    </defs>
+    <g id="stage"></g>
+  </svg>
+
+  <div class="bar">
+    <button type="button" id="btnVote" class="kanji">提訴</button>
+    <button type="button" id="btnDemo" data-i18n="demo"></button>
+    <button type="button" id="btnRules" data-i18n="copyRules"></button>
+    <select id="rulesFor"></select>
+    <button type="button" id="btnSetup" data-i18n="settings"></button>
+    <button type="button" id="btnLang"></button>
+  </div>
+  <div class="small" id="sync"></div>
+
+  <section class="box" id="setup" hidden>
+    <div class="head">
+      <h2 data-i18n="settings"></h2>
+      <button type="button" id="setupClose" data-i18n="close"></button>
+    </div>
+    <form id="setupForm">
+      <h3 data-i18n="setupAis"></h3>
+      <div id="setupRows"></div>
+      <div class="bar"><button type="button" id="aiAdd" data-i18n="addAi"></button></div>
+      <h3 data-i18n="setupLights"></h3>
+      <label class="field"><span data-i18n="light1"></span><input id="light0" autocomplete="off"></label>
+      <label class="field"><span data-i18n="light2"></span><input id="light1" autocomplete="off"></label>
+      <label class="field"><span data-i18n="supportField"></span><input id="supportInput" autocomplete="off"></label>
+      <div class="small" data-i18n="setupHint"></div>
+      <div class="bar"><button type="submit" data-i18n="saveBtn"></button><button type="button" id="setupCancel" data-i18n="cancel"></button></div>
+    </form>
+  </section>
+
+  <div id="list"></div>
+
+  <section class="vote-area" id="voteBox" hidden>
+    <div class="case">
+      <form id="voteForm" class="case-top">
+        <div class="meta"><span class="kanji">提訴</span></div>
+        <label class="field"><span data-i18n="question"></span><input id="question" autocomplete="off" required></label>
+        <div class="bar"><button type="submit" data-i18n="startVote"></button></div>
+      </form>
+      <div id="voteRun" hidden>
+        <div class="case-top">
+          <div class="meta"><span id="caseNo"></span><button type="button" class="link" id="roundsLine" aria-expanded="false"></button></div>
+          <div class="q" id="voteQuestion"></div>
+          <div class="extra" id="voteExtra"></div>
+          <div class="record" id="roundsDetail" hidden></div>
+        </div>
+        <div class="seats" id="voters"></div>
+        <div class="verdict" id="verdict" hidden>
+          <div class="verdict-stamp kanji" id="stampBox"><span id="result"></span><small id="score"></small></div>
+        </div>
+        <div class="act">
+          <span class="progress" id="progress"></span>
+          <input id="newInfo" autocomplete="off">
+          <button type="button" id="voteAgain" data-i18n="again"></button>
+          <button type="button" id="voteEnd" class="primary" data-i18n="voteEnd"></button>
+        </div>
+      </div>
+    </div>
+    <div class="foot">
+      <button type="button" class="link" id="pastToggle" aria-expanded="false"></button>
+      <span class="foot-right">
+        <button type="button" class="link" id="recordCopy" data-i18n="copyRecord"></button>
+        <button type="button" class="link" id="voteClose" data-i18n="hide"></button>
+      </span>
+    </div>
+    <div id="pastList" hidden></div>
+  </section>
+
+  <section class="box" id="ctl" hidden>
+    <div class="head">
+      <h2 id="ctlName"></h2>
+      <button type="button" id="ctlClose" data-i18n="close"></button>
+    </div>
+    <div class="bar" id="ctlTabs"></div>
+    <div class="bar" id="ctlStates"></div>
+    <div class="small" id="ctlHint"></div>
+    <label class="field"><span data-i18n="doing"></span><input id="noteInput" autocomplete="off"></label>
+    <div class="small" id="ctlTime"></div>
+    <h3 data-i18n="items"></h3>
+    <div id="items"></div>
+    <div class="bar"><button type="button" id="itemAdd" data-i18n="addItem"></button></div>
+    <form id="itemForm" hidden>
+      <label class="field"><span data-i18n="fTitle"></span><input id="fTitle" required autocomplete="off"></label>
+      <label class="field"><span data-i18n="fState"></span><select id="fState">
+        <option value="busy"></option>
+        <option value="wait"></option>
+        <option value="stuck"></option>
+        <option value="done"></option>
+      </select></label>
+      <label class="field"><span data-i18n="fWhy"></span><input id="fWhy" autocomplete="off"></label>
+      <label class="field"><span data-i18n="fNeed"></span><input id="fNeed" autocomplete="off"></label>
+      <label class="field"><span data-i18n="fUrl"></span><input id="fUrl" autocomplete="off"></label>
+      <div class="bar"><button type="submit" data-i18n="saveBtn"></button><button type="button" id="itemCancel" data-i18n="cancel"></button></div>
+    </form>
+  </section>
+
+  <section class="box" id="manual" hidden>
+    <h2 data-i18n="manualTitle"></h2>
+    <textarea id="manualText" rows="12" readonly></textarea>
+    <div class="bar"><button type="button" id="manualClose" data-i18n="close"></button></div>
+  </section>
+</main>
+<div id="toast" role="status" hidden></div>
+
+<script>
+(function () {
+  "use strict";
+
+  /* ============ 語言 / Language ============ */
+  var LABELS = {
+    zh: { idle: "待命", busy: "進行中", wait: "等我決定", stuck: "卡住", done: "完成" },
+    en: { idle: "STANDBY", busy: "WORKING", wait: "YOUR CALL", stuck: "STUCK", done: "DONE" }
+  };
+  /* 三賢人：固定三席，由第 1～3 格的 AI 扮演。facet 只寫在複製出去的問題裡。 */
+  var SAGES = {
+    zh: [
+      { title: "科學家", ask: "有沒有道理？", facet: "看事實和邏輯" },
+      { title: "母親", ask: "會不會受傷？", facet: "護著我：風險、健康、身邊的人" },
+      { title: "戀人", ask: "你是不是真的想要？", facet: "聽心和直覺：我是不是心動、不做會不會後悔" }
+    ],
+    en: [
+      { title: "Scientist", ask: "Does it make sense?", facet: "facts and logic" },
+      { title: "Mother", ask: "Could this hurt?", facet: "protective: my risk, my health, the people around me" },
+      { title: "Lover", ask: "Do you really want it?", facet: "heart and gut: does it excite me, would I regret not doing it" }
+    ]
+  };
+  var FILLER_NAMES = { zh: ["我自己", "明天的我", "反方的我"], en: ["Me", "Tomorrow's me", "Devil's advocate"] };
+
+  var TEXT = {
+    zh: {
+      panel: "MAGI 控制面板", demo: "展示", copyRules: "複製回報規則", rulesForLabel: "回報規則要貼給誰",
+      settings: "設定", otherLang: "English", hide: "收起", close: "關閉",
+      question: "要決定的問題", startVote: "開始審議",
+      voteEnd: "結案", again: "再審一次", newInfo: "補充新情況…", copyRecord: "複製這份紀錄",
+      stale: "沒更新", staleHint: "　超過 12 小時沒回報，可能停住了。",
+      doing: "現在在做什麼", items: "事項", addItem: "新增事項",
+      fTitle: "標題", fState: "狀態", fWhy: "卡在哪", fNeed: "要我做什麼",
+      fUrl: "連結（http、https、file 或相對路徑，可留空）", saveBtn: "儲存", cancel: "取消",
+      manualTitle: "自動複製失敗，請手動全選複製",
+      setupAis: "我的 AI（3 到 6 個，照順序）", addAi: "新增一個 AI",
+      setupLights: "第 1 格裡的小燈（最多兩個名字，不需要就留空）", light1: "小燈 1", light2: "小燈 2",
+      supportField: "底部支援工具（沒有就留空）",
+      setupHint: "格子代號照順序是 1 到 6。換順序或增減 AI 之後，請重新複製回報規則給各個 AI。",
+      aiName: function (n) { return "第 " + n + " 格的名字"; },
+      up: "上移", down: "下移", remove: "移除",
+      needName: "每一列都要有名字；不要的那一列請移除。",
+      confirmRemove: function (names) { return "移除「" + names + "」會一併刪掉它的狀態和事項，確定？"; },
+      confirmRecast: "第 1～3 格換了 AI，換掉的那一席這一輪的票會清掉，確定？",
+      listSep: "、", setupSaved: "已儲存設定",
+
+      support: "支援",
+      lastUpdate: "最後更新：", never: "還沒有",
+      titleAria: "提訴：輸入要決定的問題",
+      copyQuestion: "複製問題",
+      copiedQuestion: function (name) { return "已複製給 " + name + " 的問題"; },
+      approve: "承認", reject: "否決",
+      questionLine: "問題：",
+      editSeat: "修改", doneSeat: "完成",
+      pasteHint: "把 AI 的整段回覆貼在這裡", reasonHint: "理由", colon: "：",
+      unreadNone: "讀不出票，請自己按「承認」或「否決」。",
+      unreadKept: function (word) { return "這次回覆讀不出票，目前記的是「" + word + "」；不對請自己按。"; },
+      changed: "改票：",
+      score: function (yes, no) { return yes + " 比 " + no; },
+      caseNo: function (no) { return "案卷 " + no; },
+      roundTitle: function (i) { return "第 " + i + " 輪"; },
+      roleLabel: function (title, ask) { return title + "「" + ask + "」"; },
+      newInfoLine: "新情況：", reasonLine: "理由：", rawReply: "回覆原文：", notVoted: "未投", unfinished: "未投完",
+      past: function (n) { return "過去的案子（" + n + "）"; },
+      continueCase: "繼續這案", copyCase: "複製", deleteCase: "刪除",
+      confirmDeleteCase: function (no) { return "刪掉案卷 " + no + "？刪了找不回來。"; },
+      closeFirst: "先把目前的案子結案，才能繼續舊案。",
+      copiedRecord: "已複製紀錄",
+      progress: function (done, all) { return "已投 " + done + "／" + all; },
+      hintLocked: "這一格有事項，狀態跟著最嚴重的那一項走。",
+      hintVote: "（表決中，格子暫時顯示票；按「結案」後回到這裡的狀態。）",
+      noItems: "目前沒有事項。", untitled: "（沒有標題）",
+      why: "卡在哪：", need: "要我做什麼：", open: "打開", badLink: "連結格式不允許：", edit: "修改", del: "刪掉",
+      confirmDelete: function (title) { return "刪掉「" + title + "」？"; },
+      linkRule: "連結只接受 http、https、file 或相對路徑",
+      copiedRules: "已複製回報規則",
+      rulesAll: "給全部（附代號表）",
+      rulesOne: function (name, key) { return "給 " + name + "（" + key + "）"; },
+
+      noStore: "注意：這個瀏覽器不讓面板存資料，關掉就沒了。",
+      syncRead: function (time, bad) {
+        return "status.js 上次讀取：" + time + (bad.length ? "。這幾格的代號或狀態看不懂，沒有套用：" + bad.join("、") : "");
+      },
+      syncBroken: "status.js 內容有問題，這次沒有套用。",
+      syncUnreadable: "找到 status.js，但格式讀不懂，這次沒有套用。",
+
+      questionText: function (o) {
+        return [
+          "你是我的 MAGI 三賢人之一：" + o.title + "。",
+          "你的面向：" + o.facet + "。",
+          "用" + o.title + "的口吻回答。這個面向要問我的是：「" + o.ask + "」",
+          "要決定的問題：" + o.q
+        ].concat(o.history.length ? [""].concat(o.history) : [], [
+          "",
+          "回覆規定：只回下面兩行，不要回其他內容。",
+          "票：承認或否決",
+          "理由：一句話"
+        ]).join("\n");
+      },
+      historyHead: "之前各輪的理由：",
+      infoBefore: function (i, info) { return "第 " + i + " 輪前補充的新情況：" + info; },
+      historyRound: function (i, word) { return "第 " + i + " 輪：" + word; },
+      historySeat: function (title, name, vote, reason) {
+        return "- " + title + "（" + name + "）：" + vote + (reason ? "。理由：" + reason : "");
+      },
+      noPath: "（面板不是從本機檔案打開的，請向我要 magi.html 所在資料夾裡 status.js 的完整路徑）",
+      youAre: function (name, key) { return "你在我的 MAGI 面板上是「" + name + "」，你的格子代號是 \"" + key + "\"。"; },
+      findYours: "我的 MAGI 面板格子代號如下，請找出你是哪一格，只用那個代號：",
+      rules: function (who, path, sample) {
+        return [
+          "【MAGI 面板回報規則】",
+          who,
+          "",
+          "狀態檔的完整路徑：",
+          path,
+          "",
+          "檔案格式（雙引號裡是格子代號）：",
+          "window.MAGI_STATUS = {",
+          "  \"" + sample + "\": { state: \"wait\", note: \"一句話說現在在做什麼\", items: [",
+          "    { title: \"事項名稱\", state: \"wait\", why: \"卡在哪\", need: \"要我做什麼\", url: \"網址或檔案路徑\" }",
+          "  ] }",
+          "};",
+          "",
+          "state 只能用：idle 待命、busy 進行中、wait 等我決定、stuck 卡住、done 完成。",
+          "items 可以整個省略；裡面的 state 只用 busy、wait、stuck、done。items 要寫你目前全部的事項，沒寫到的會從面板移除。",
+          "相對路徑是從 status.js 所在的資料夾算起。",
+          "",
+          "你要做到：",
+          "1. 開始做事、卡住、需要我決定、做完時，更新你自己那一格。",
+          "2. 每次開始工作，先收尾你上次還留著 busy 的事項：做完改 done；做不了改 stuck，在等我改 wait，寫清楚原因。停下來之前不要把狀態留在 busy。",
+          "3. 只改你自己那一格，其他人的內容原樣保留（先讀整個檔，只改你那段，再寫回去）。檔案不存在就照上面格式建立。",
+          "4. 卡住或等我決定時，寫清楚卡在哪、要我做什麼；有可以直接打開的網址或檔案路徑就放 url，沒有就省略，不要編。",
+          "5. 不要寫入密碼、金鑰和別人的個人資料。",
+          "6. 這個檔除了上面這個資料物件，不要放任何其他程式碼。",
+          "7. 如果你寫不了這個檔，直接告訴我，改由我自己手動填。"
+        ].join("\n");
+      }
+    },
+    en: {
+      panel: "MAGI control panel", demo: "Demo", copyRules: "Copy reporting rules", rulesForLabel: "Who the reporting rules are for",
+      settings: "Settings", otherLang: "中文", hide: "Hide", close: "Close",
+      question: "The question to decide", startVote: "Start deliberation",
+      voteEnd: "Close case", again: "Review again", newInfo: "Add new information…", copyRecord: "Copy this record",
+      stale: "STALE", staleHint: "  No update for over 12 hours; it may have stopped.",
+      doing: "What it's doing now", items: "Items", addItem: "Add item",
+      fTitle: "Title", fState: "Status", fWhy: "Where it is stuck", fNeed: "What it needs from me",
+      fUrl: "Link (http, https, file or a relative path; optional)", saveBtn: "Save", cancel: "Cancel",
+      manualTitle: "Automatic copy failed. Select all and copy by hand.",
+      setupAis: "My AIs (3 to 6, in order)", addAi: "Add an AI",
+      setupLights: "Small lights in block 1 (up to two names; leave empty for none)", light1: "Light 1", light2: "Light 2",
+      supportField: "Support tool at the bottom (leave empty for none)",
+      setupHint: "Block ids follow the order, 1 to 6. After reordering, adding or removing AIs, copy the reporting rules to your AIs again.",
+      aiName: function (n) { return "Name for block " + n; },
+      up: "Move up", down: "Move down", remove: "Remove",
+      needName: "Every row needs a name. Remove the rows you don't want.",
+      confirmRemove: function (names) { return "Removing " + names + " also deletes its status and items. Continue?"; },
+      confirmRecast: "A different AI now plays a sage, so that seat's vote in this round is cleared. Continue?",
+      listSep: ", ", setupSaved: "Settings saved",
+
+      support: "SUPPORT",
+      lastUpdate: "Last updated: ", never: "never",
+      titleAria: "提訴: type a question to decide",
+      copyQuestion: "Copy question",
+      copiedQuestion: function (name) { return "Copied the question for " + name; },
+      approve: "Approve", reject: "Reject",
+      questionLine: "Question: ",
+      editSeat: "Edit", doneSeat: "Done",
+      pasteHint: "Paste the AI's whole reply here", reasonHint: "Reason", colon: ": ",
+      unreadNone: "Couldn't read the vote. Press Approve or Reject.",
+      unreadKept: function (word) { return "Couldn't read a vote in this reply. It is still " + word + "; press a button if that is wrong."; },
+      changed: "Changed vote: ",
+      score: function (yes, no) { return yes + " to " + no; },
+      caseNo: function (no) { return "Case " + no; },
+      roundTitle: function (i) { return "Round " + i; },
+      roleLabel: function (title, ask) { return title + " (\"" + ask + "\")"; },
+      newInfoLine: "New information: ", reasonLine: "Reason: ", rawReply: "Reply as pasted: ", notVoted: "no vote", unfinished: "unfinished",
+      past: function (n) { return "Past cases (" + n + ")"; },
+      continueCase: "Continue", copyCase: "Copy", deleteCase: "Delete",
+      confirmDeleteCase: function (no) { return "Delete case " + no + "? This can't be undone."; },
+      closeFirst: "Close the current case before continuing an old one.",
+      copiedRecord: "Copied the record",
+      progress: function (done, all) { return "Votes in: " + done + " / " + all; },
+      hintLocked: "This block has items, so its status follows the most urgent one.",
+      hintVote: " (A vote is running, so the block shows the vote. Press \"Close case\" to get back to these statuses.)",
+      noItems: "No items yet.", untitled: "(untitled)",
+      why: "Stuck on: ", need: "Needs from me: ", open: "Open", badLink: "Link type not allowed: ", edit: "Edit", del: "Delete",
+      confirmDelete: function (title) { return "Delete \"" + title + "\"?"; },
+      linkRule: "Links must be http, https, file or a relative path",
+      copiedRules: "Copied the reporting rules",
+      rulesAll: "For all (with the id table)",
+      rulesOne: function (name, key) { return "For " + name + " (" + key + ")"; },
+
+      noStore: "Note: this browser won't let the panel save anything; it is gone when you close it. ",
+      syncRead: function (time, bad) {
+        return "status.js last read: " + time + (bad.length ? ". Not applied, id or status not understood: " + bad.join(", ") : "");
+      },
+      syncBroken: "status.js has a problem and was not applied this time.",
+      syncUnreadable: "Found status.js but could not read its format, so it was not applied this time.",
+
+      questionText: function (o) {
+        return [
+          "You are one of the three sages of my MAGI: the " + o.title + ".",
+          "Your facet: " + o.facet + ".",
+          "Answer in the " + o.title + "'s voice. The question this facet asks me: \"" + o.ask + "\"",
+          "The question to decide: " + o.q
+        ].concat(o.history.length ? [""].concat(o.history) : [], [
+          "",
+          "Reply with exactly these two lines and nothing else:",
+          "Vote: approve or reject",
+          "Reason: one sentence"
+        ]).join("\n");
+      },
+      historyHead: "Reasons from earlier rounds:",
+      infoBefore: function (i, info) { return "New information added before round " + i + ": " + info; },
+      historyRound: function (i, word) { return "Round " + i + ": " + word; },
+      historySeat: function (title, name, vote, reason) {
+        return "- " + title + " (" + name + "): " + vote + (reason ? ". Reason: " + reason : "");
+      },
+      noPath: "(The panel was not opened from a local file. Ask me for the full path of status.js in the folder that holds magi.html.)",
+      youAre: function (name, key) { return "On my MAGI panel you are \"" + name + "\", and your block id is \"" + key + "\"."; },
+      findYours: "These are the block ids on my MAGI panel. Find the one that is you and use only that id:",
+      rules: function (who, path, sample) {
+        return [
+          "[MAGI panel reporting rules]",
+          who,
+          "",
+          "Full path of the status file:",
+          path,
+          "",
+          "File format (the quoted keys are block ids):",
+          "window.MAGI_STATUS = {",
+          "  \"" + sample + "\": { state: \"wait\", note: \"One line on what you are doing now\", items: [",
+          "    { title: \"Item name\", state: \"wait\", why: \"Where you are stuck\", need: \"What you need from me\", url: \"Web address or file path\" }",
+          "  ] }",
+          "};",
+          "",
+          "state must be one of: idle (standby), busy (working), wait (waiting for my decision), stuck, done.",
+          "items can be left out entirely; inside it, state is only busy, wait, stuck or done. items must list everything you currently have; anything you leave out is removed from the panel.",
+          "Relative paths start from the folder status.js is in.",
+          "",
+          "What you must do:",
+          "1. Update your own block when you start a task, get stuck, need a decision from me, or finish.",
+          "2. Each time you start working, first close out anything you left as busy: finish it and set done; if you can't, set stuck, or wait if you need me, and say why. Never stop with a status still on busy.",
+          "3. Change only your own block and keep everyone else's as it is (read the whole file first, change only your part, then write it back). If the file does not exist, create it in the format above.",
+          "4. When you are stuck or need a decision, say where you are stuck and what you need from me. If there is a web address or file path I can open, put it in url; if not, leave it out. Never make one up.",
+          "5. Don't write passwords, keys or other people's personal data into it.",
+          "6. Put only the data object above in this file, no other code.",
+          "7. If you can't write this file, tell me, and I will fill in your block by hand."
+        ].join("\n");
+      }
+    }
+  };
+
+  /* ============ 基本資料 ============ */
+  var STORE_KEY = "magi-panel-app-v1";
+  var SEVERITY = { stuck: 0, wait: 1, busy: 2, done: 3, idle: 4 };
+  var ITEM_STATES = ["stuck", "wait", "busy", "done"];
+
+  var lang, LABEL;                     /* 目前語言和狀態名稱 */
+  var CELLS, N, LIGHTS, TWO, SUPPORT;  /* 目前陣容，由 configure() 算出 */
+  var KEYS;                            /* 有資料的代號：兩顆燈時第 1 格拆成 1a、1b */
+
+  function has(obj, k) { return Object.prototype.hasOwnProperty.call(obj, k); }
+  function isNone(s) { var v = String(s || "").trim(); return v === "" || v === "無" || /^none$/i.test(v); }
+  function t(key, a, b) { var v = TEXT[lang][key]; return typeof v === "function" ? v(a, b) : v; }
+
+  /* ============ 儲存 ============ */
+  var storageOK = true;
+  var S = { cells: {}, vote: null, past: [], nextNo: 1, fileSig: {}, setup: null, lang: null };
+  try {
+    var saved = JSON.parse(localStorage.getItem(STORE_KEY) || "null");
+    if (saved && typeof saved === "object") {
+      S.cells = saved.cells || {};
+      S.vote = saved.vote || null;
+      S.past = Array.isArray(saved.past) ? saved.past : [];
+      S.nextNo = saved.nextNo > 0 ? saved.nextNo : 1;
+      S.fileSig = saved.fileSig || {};
+      S.setup = saved.setup || null;
+      S.lang = saved.lang || null;
+    }
+  } catch (e) { storageOK = false; }
+
+  /* 案子的格式補齊；舊版存的 {q, votes} 也能接著投 */
+  function plain(o) { return o && typeof o === "object" ? o : {}; }
+  (function () {
+    var v = S.vote;
+    if (v && (typeof v !== "object" || typeof v.q !== "string")) v = S.vote = null;
+    if (v) {
+      v.votes = plain(v.votes); v.reasons = plain(v.reasons); v.replies = plain(v.replies);
+      v.extra = typeof v.extra === "string" ? v.extra : "";
+      v.draft = typeof v.draft === "string" ? v.draft : "";
+      v.earlier = Array.isArray(v.earlier) ? v.earlier : [];
+      if (!(v.no > 0)) v.no = S.nextNo;
+      if (S.nextNo <= v.no) S.nextNo = v.no + 1;
+    }
+    S.past = S.past.filter(function (c) {
+      return c && typeof c.q === "string" && Array.isArray(c.rounds) && c.rounds.length > 0 &&
+             c.rounds.every(function (r) { return r && Array.isArray(r.seats) && r.votes && r.reasons; });
+    });
+  })();
+
+  function save() {
+    try { localStorage.setItem(STORE_KEY, JSON.stringify(S)); storageOK = true; }
+    catch (e) { storageOK = false; }
+  }
+
+  /* ============ 陣容 ============ */
+  function browserLang() {
+    var l = (navigator.languages && navigator.languages[0]) || navigator.language || "";
+    return /^zh/i.test(l) ? "zh" : "en";
+  }
+  function defaultLights(l) {
+    var first = (AGENTS.cells || [])[0] || {};
+    var x = first.lights;
+    if (x && !Array.isArray(x)) x = x[l];
+    return (Array.isArray(x) ? x : []).filter(function (s) { return !isNone(s); }).slice(0, 2).map(String);
+  }
+  function savedSetup() {
+    var s = S.setup;
+    if (!s || !Array.isArray(s.names) || s.names.length < 3) return null;
+    return s.names.every(function (n) { return typeof n === "string" && n.trim() !== ""; }) ? s : null;
+  }
+  function blankCell() { return { state: "idle", note: "", items: [], updated: 0 }; }
+  function normalizeCells() {
+    KEYS.forEach(function (k) {
+      var c = S.cells[k] || {};
+      S.cells[k] = {
+        state: has(LABEL, c.state) ? c.state : "idle",
+        note: typeof c.note === "string" ? c.note : "",
+        items: Array.isArray(c.items) ? c.items : [],
+        updated: c.updated || 0
+      };
+    });
+  }
+  function configure() {
+    lang = (S.lang === "zh" || S.lang === "en") ? S.lang : browserLang();
+    LABEL = LABELS[lang];
+    var setup = savedSetup();
+    CELLS = setup
+      ? setup.names.slice(0, 6).map(function (name) { return { name: name.trim() }; })
+      : (AGENTS.cells || []).filter(function (c) { return c && !isNone(c.name); }).slice(0, 6)
+          .map(function (c) { return { name: String(c.name).trim() }; });
+    for (var f = 0; CELLS.length < 3; f++) CELLS.push({ name: FILLER_NAMES[lang][f] });
+    CELLS.forEach(function (c, i) { c.n = String(i + 1); });
+    N = CELLS.length;
+    LIGHTS = (setup && Array.isArray(setup.lights))
+      ? setup.lights.filter(function (s) { return !isNone(s); }).slice(0, 2).map(String)
+      : defaultLights(lang);
+    TWO = LIGHTS.length === 2;
+    var support = setup ? setup.support : AGENTS.support;
+    SUPPORT = isNone(support) ? "" : String(support).trim();
+    KEYS = [];
+    CELLS.forEach(function (c) {
+      if (c.n === "1" && TWO) KEYS.push("1a", "1b"); else KEYS.push(c.n);
+    });
+    if (SUPPORT) KEYS.push("support");
+    normalizeCells();
+  }
+  configure();
+
+  /* ============ 狀態計算 ============ */
+  function worst(states) {
+    var w = "done";
+    states.forEach(function (s) { if (SEVERITY[s] < SEVERITY[w]) w = s; });
+    /* idle 排最後：只有全部完成才算完成 */
+    if (w === "done" && states.indexOf("idle") >= 0) w = "idle";
+    return w;
+  }
+  function stateOf(key) {
+    var c = S.cells[key];
+    if (c.items.length) return worst(c.items.map(function (i) { return i.state; }));
+    return c.state;
+  }
+  function keysOf(n) { return (n === "1" && TWO) ? ["1a", "1b"] : [n]; }
+  function cellState(n) { return worst(keysOf(n).map(stateOf)); }
+  /* 進行中太久沒更新：多半是那個 AI 停住了，沒回來收尾 */
+  var STALE_HOURS = 12;
+  function isStale(key) {
+    var at = S.cells[key].updated;
+    return stateOf(key) === "busy" && at > 0 && Date.now() - at > STALE_HOURS * 3600000;
+  }
+  function shown(key) {
+    return isStale(key) ? { state: "stuck", label: t("stale") } : { state: stateOf(key), label: LABEL[stateOf(key)] };
+  }
+  function shownCell(n) {
+    var state = cellState(n);
+    if (state === "busy" && keysOf(n).some(isStale)) return { state: "stuck", label: t("stale") };
+    return { state: state, label: LABEL[state] };
+  }
+  function nameOf(key) {
+    if (key === "support") return SUPPORT;
+    var c = CELLS[parseInt(key, 10) - 1];
+    if (key === "1a") return c.name + "・" + LIGHTS[0];
+    if (key === "1b") return c.name + "・" + LIGHTS[1];
+    return c.name;
+  }
+  /* ============ 表決與展示 ============ */
+  var demo = null;   /* {lit: 已亮幾格, stamped: bool} */
+  function voteCount() {
+    var yes = 0, no = 0;
+    if (S.vote) CELLS.slice(0, 3).forEach(function (c) {
+      if (S.vote.votes[c.n] === true) yes++;
+      else if (S.vote.votes[c.n] === false) no++;
+    });
+    return { yes: yes, no: no, all: yes + no === 3 };
+  }
+  /* 表決或展示時，一格要顯示什麼；平常回傳 null */
+  function overlay(n) {
+    var thinking = { state: "busy", label: "審議中" };
+    if (demo) return (parseInt(n, 10) <= demo.lit) ? { state: "done", label: "承認" } : thinking;
+    if (S.vote && +n <= 3) {   /* 只有三賢人那三格顯示票 */
+      var v = S.vote.votes[n];
+      if (v === true) return { state: "done", label: "承認" };
+      if (v === false) return { state: "stuck", label: "否決" };
+      return thinking;
+    }
+    return null;
+  }
+  function sealInfo() {
+    if (demo) return demo.stamped ? { cls: "pass", text: "可決" } : { cls: "think", text: "審議中" };
+    if (S.vote) {
+      var v = voteCount();
+      if (!v.all) return { cls: "think", text: "審議中" };
+      return v.yes >= 2 ? { cls: "pass", text: "可決" } : { cls: "fail", text: "否決" };
+    }
+    var states = CELLS.map(function (c) { return cellState(c.n); });
+    if (states.some(function (s) { return s === "busy" || s === "wait" || s === "stuck"; })) return { cls: "think", text: "審議中" };
+    if (states.every(function (s) { return s === "done"; })) return { cls: "pass", text: "可決" };
+    return { cls: "idle", text: "待機" };
+  }
+
+  /* ============ 畫 SVG ============ */
+  var NS = "http://www.w3.org/2000/svg";
+  var svg = document.getElementById("panel");
+  var stage = document.getElementById("stage");
+  var lastSeal = null;
+  var selected = null;
+
+  function el(tag, attrs, parent) {
+    var node = document.createElementNS(NS, tag);
+    Object.keys(attrs || {}).forEach(function (k) { node.setAttribute(k, attrs[k]); });
+    if (parent) parent.appendChild(node);
+    return node;
+  }
+  function text(parent, str, x, y, size, attrs) {
+    var a = { x: x, y: y, "font-size": size, "text-anchor": "middle" };
+    Object.keys(attrs || {}).forEach(function (k) { a[k] = attrs[k]; });
+    var node = el("text", a, parent);
+    node.textContent = str;
+    return node;
+  }
+  function rect(parent, x, y, w, h, attrs) {
+    var a = { x: x, y: y, width: w, height: h };
+    Object.keys(attrs || {}).forEach(function (k) { a[k] = attrs[k]; });
+    return el("rect", a, parent);
+  }
+  function clickable(node, label, focusId, fn) {
+    node.setAttribute("tabindex", "0");
+    node.setAttribute("role", "button");
+    node.setAttribute("aria-label", label);
+    node.setAttribute("data-focus", focusId);
+    node.addEventListener("click", function (e) { e.stopPropagation(); fn(); });
+    node.addEventListener("keydown", function (e) {
+      if (e.key === "Enter" || e.key === " ") { e.preventDefault(); e.stopPropagation(); fn(); }
+    });
+  }
+  function isSelected(key) { return !demo && selected === key; }
+  function groupClass(state, key) { return "click s-" + state + (isSelected(key) ? " selected" : ""); }
+
+  /* 第 1 格點大塊時，開比較需要處理的那顆燈 */
+  function defaultKey(n) {
+    if (n === "1" && TWO) return SEVERITY[stateOf("1b")] < SEVERITY[stateOf("1a")] ? "1b" : "1a";
+    return n;
+  }
+
+  var BIG3 = [
+    { points: "212,12 468,12 468,148 414,180 266,180 212,148" },
+    { points: "22,178 197,178 292,244 292,328 22,328", x: 150 },
+    { points: "483,178 658,178 658,328 388,328 388,244", x: 530 }
+  ];
+  var LINKS3 = "M236 210L252 164M444 210L428 164M290 290H390";
+
+  function drawTitle(x1, x2, cx, word, onClick) {
+    var g = el("g", {}, stage);
+    [20, 26, 66, 72].forEach(function (y) {
+      el("line", { x1: x1, x2: x2, y1: y, y2: y, stroke: "#277547", "stroke-width": 3 }, g);
+    });
+    var tg = el("g", { transform: "translate(" + cx + " 57) scale(1.3 1)" }, g);
+    /* x=4 抵銷字距在最後一個字後面多出的空白 */
+    text(tg, word, 4, 0, 30, { "class": "kanji", "letter-spacing": 8, fill: "#ff8d00" });
+    if (onClick) {
+      rect(g, x1, 18, x2 - x1, 56, { fill: "transparent" });
+      g.setAttribute("class", "click");
+      clickable(g, t("titleAria"), "title", onClick);
+    }
+  }
+
+  function drawSeal(x, y) {
+    var info = sealInfo();
+    var stampNow = lastSeal !== null && lastSeal !== info.text && (info.cls === "pass" || info.cls === "fail");
+    lastSeal = info.text;
+    var wrap = el("g", { "class": stampNow ? "stamp" : "" }, stage);
+    var g = el("g", { "class": "seal " + info.cls }, wrap);
+    rect(g, x, y, 112, 46, {});
+    rect(g, x + 5, y + 5, 102, 36, { "class": "in" });
+    text(g, info.text, x + 56, y + 31, 22, { "class": "kanji" });
+    return stampNow;
+  }
+
+  function drawCodes() {
+    var open = 0, wait = 0;
+    CELLS.forEach(function (c) {
+      var s = cellState(c.n);
+      if (s !== "done") open++;
+      if (s === "wait") wait++;
+    });
+    var a = { "class": "mono", "text-anchor": "start", fill: "#ff8d00" };
+    text(stage, "CODE:263", 24, 102, 22, a);
+    ["FILE:MAGI_SYS", "OPEN:" + open, "WAIT_ME:" + wait, "PRIORITY:AAA"].forEach(function (s, i) {
+      text(stage, s, 44, 119 + i * 14, 11, a);
+    });
+  }
+
+  /* 一般大格（第 2 格以後，以及小 MAGI 裡的每一格） */
+  function drawCell(parent, c, points, x, nameY, stateY, nameSize, stateSize, maxW) {
+    var o = overlay(c.n) || shownCell(c.n);
+    var key = defaultKey(c.n);
+    var isSel = c.n === "1" ? (isSelected("1a") || isSelected("1b") || isSelected("1")) : isSelected(c.n);
+    var g = el("g", { "class": "click s-" + o.state + (isSel ? " selected" : "") }, parent);
+    el("polygon", { points: points, "class": "bg" }, g);
+    text(g, c.name + "・" + c.n, x, nameY, nameSize, { "class": "tx", "data-max": maxW });
+    text(g, o.label, x, stateY, stateSize, { "class": "tx kanji", "data-max": maxW });
+    clickable(g, c.name + "：" + o.label, "cell-" + c.n, function () { select(key); });
+  }
+
+  /* 第 1 格：深橘黑大塊加小燈 */
+  function drawFirst() {
+    var c = CELLS[0];
+    var big = el("g", { "class": "click" + ((isSelected("1a") || isSelected("1b") || isSelected("1")) ? " selected" : "") }, stage);
+    el("polygon", { points: BIG3[0].points, "class": "bg", style: "fill:#170d00;animation:none" }, big);
+    text(big, c.name + "・1", 340, 45, 23, { "class": "tx", "data-max": 236 });
+    clickable(big, c.name, "cell-1", function () { select(defaultKey("1")); });
+
+    function light(y, h, key, state, label) {
+      var g = el("g", { "class": groupClass(state, key) }, big);
+      rect(g, 226, y, 228, h, { "class": "bg", "stroke-width": 1.5 });
+      text(g, label, 340, y + h / 2 + 7, 19, { "class": "tx", "data-max": 216 });
+      clickable(g, label, "light-" + key, function () { select(key); });
+    }
+    var o = overlay("1");
+    if (o) light(58, 97, defaultKey("1"), o.state, o.label);
+    else if (TWO) {
+      ["1a", "1b"].forEach(function (key, i) {
+        light(i ? 111 : 58, 44, key, shown(key).state, LIGHTS[i] + "　" + shown(key).label);
+      });
+    } else {
+      light(58, 97, "1", shown("1").state, (LIGHTS[0] ? LIGHTS[0] + "　" : "") + shown("1").label);
+    }
+  }
+
+  function drawMain() {
+    drawCodes();
+    var links = el("g", { stroke: "#ff8d00", "stroke-width": 9, fill: "none" }, stage);
+    el("path", { d: LINKS3 }, links);
+    if (N === 4) el("path", { d: "M236 300L262 360M444 300L418 360" }, links);
+    if (N === 5) el("path", { d: "M150 320V350M530 320V350M312 432H368" }, links);
+
+    drawFirst();
+    drawCell(stage, CELLS[1], BIG3[1].points, 150, 253, 295, 24, 26, 236);
+    drawCell(stage, CELLS[2], BIG3[2].points, 530, 253, 295, 24, 26, 236);
+    if (N === 4) {
+      drawCell(stage, CELLS[3], "266,342 414,342 468,374 468,492 212,492 212,374", 340, 412, 455, 24, 26, 236);
+    }
+    if (N === 5) {
+      drawCell(stage, CELLS[3], "22,342 292,342 322,372 322,492 22,492", 165, 412, 455, 24, 26, 260);
+      drawCell(stage, CELLS[4], "388,342 658,342 658,492 358,492 358,372", 515, 412, 455, 24, 26, 260);
+    }
+    text(stage, "MAGI", 340, 244, 32, { "class": "times", fill: "#ff8d00" });
+  }
+
+  function drawUnits() {
+    var between = el("g", { stroke: "#ff8d00", "stroke-width": 9, fill: "none" }, stage);
+    el("path", { d: "M300 205H380" }, between);
+    var pos = [[14, 112], [360, 112]];
+    var seats = [
+      { x: 340, y: 78, max: 236 },
+      { x: 157, y: 250, max: 214 },
+      { x: 523, y: 250, max: 214 }
+    ];
+    pos.forEach(function (p, u) {
+      var g = el("g", { transform: "translate(" + p[0] + " " + p[1] + ") scale(0.45)" }, stage);
+      el("path", { d: LINKS3, stroke: "#ff8d00", "stroke-width": 9, fill: "none" }, g);
+      seats.forEach(function (seat, i) {
+        var c = CELLS[u * 3 + i];
+        drawCell(g, c, BIG3[i].points, seat.x, seat.y, seat.y + 50, 40, 38, seat.max);
+      });
+      text(g, "MAGI", 340, 238, 30, { "class": "times", fill: "#ff8d00" });
+      text(g, "0" + (u + 1), 340, 272, 30, { "class": "times", fill: "#ff8d00" });
+    });
+    rect(stage, 262, 288, 156, 26, { fill: "#000", stroke: "#ff8d00", "stroke-width": 1.5 });
+    text(stage, "MAIN BARRIER", 340, 306, 15, { fill: "#ff8d00" });
+  }
+
+  function drawSupport(H) {
+    if (!SUPPORT) return;
+    var y = H > 400 ? 518 : 348;
+    var state = shown("support").state, label = shown("support").label;
+    var g = el("g", { "class": "support " + groupClass(state, "support") }, stage);
+    rect(g, 10, y, 660, 42, { "class": "bg" });
+    text(g, t("support") + "　" + SUPPORT + "　" + label, 340, y + 26, 15, { "class": "tx", "data-max": 640 });
+    clickable(g, t("support") + " " + SUPPORT + "：" + label, "support", function () { select("support"); });
+  }
+
+  function renderSVG() {
+    var active = document.activeElement;
+    var focusId = active && stage.contains(active) ? active.getAttribute("data-focus") : null;
+    while (stage.firstChild) stage.removeChild(stage.firstChild);
+    svg.style.setProperty("--phase", -Math.round(performance.now() % 900) + "ms");
+
+    var H = (N === 4 || N === 5 ? 570 : 400) - (SUPPORT ? 0 : 52);  /* 沒有支援工具就收掉底部空白 */
+    svg.setAttribute("viewBox", "0 0 680 " + H);
+    rect(stage, 0, 0, 680, H, { fill: "#000" });
+    rect(stage, 1, 1, 678, H - 2, { fill: "none", stroke: "#ff8d00", "stroke-width": 2 });
+    rect(stage, 10, 10, 660, H > 400 ? 498 : 328, { fill: "none", stroke: "#ff8d00", "stroke-width": 1.5 });
+    drawTitle(12, 206, 109, "提訴", openVote);
+    drawTitle(474, 668, 571, "決議", null);
+
+    if (N >= 6) drawUnits(); else drawMain();
+    var stampNow = N >= 6 ? drawSeal(284, 26) : drawSeal(540, 100);
+    drawSupport(H);
+
+    rect(stage, 0, 0, 680, H, { fill: "url(#scan)", "pointer-events": "none" });
+    if (stampNow) rect(stage, 0, 0, 680, H, { "class": "flash" });
+
+    /* 名字太長就縮小字級 */
+    Array.prototype.forEach.call(stage.querySelectorAll("text[data-max]"), function (node) {
+      var max = +node.getAttribute("data-max");
+      var len = node.getComputedTextLength ? node.getComputedTextLength() : 0;
+      if (len > max) node.setAttribute("font-size", (+node.getAttribute("font-size") * max / len).toFixed(2));
+    });
+
+    if (focusId) {
+      var again = stage.querySelector('[data-focus="' + focusId + '"]');
+      if (again) again.focus({ preventScroll: true });
+    }
+  }
+
+  /* ============ 手機清單 ============ */
+  function h(tag, cls, str, parent) {
+    var node = document.createElement(tag);
+    if (cls) node.className = cls;
+    if (str !== undefined && str !== null) node.textContent = str;
+    if (tag === "button") node.type = "button";
+    if (parent) parent.appendChild(node);
+    return node;
+  }
+  function clear(node) { while (node.firstChild) node.removeChild(node.firstChild); }
+
+  function renderList() {
+    var list = document.getElementById("list");
+    clear(list);
+    list.style.setProperty("--phase", -Math.round(performance.now() % 900) + "ms");
+    function row(key, name, state, label, note) {
+      var b = h("button", "chip s-" + state, name + "　" + label, list);
+      if (note) h("span", "", note, b);
+      b.addEventListener("click", function () { select(key); });
+    }
+    CELLS.forEach(function (c) {
+      var o = overlay(c.n);
+      if (o) {
+        row(defaultKey(c.n), c.name, o.state, o.label, "");
+        return;
+      }
+      keysOf(c.n).forEach(function (k) {
+        row(k, nameOf(k), shown(k).state, shown(k).label, S.cells[k].note);
+      });
+    });
+    if (SUPPORT) row("support", t("support") + "　" + SUPPORT, shown("support").state, shown("support").label, S.cells.support.note);
+  }
+
+  /* ============ 控制區 ============ */
+  var ctl = document.getElementById("ctl");
+  var noteInput = document.getElementById("noteInput");
+  var itemForm = document.getElementById("itemForm");
+  var editing = null;       /* 正在改的事項 id；null 代表新增 */
+  var flagged = null;       /* 標出來的事項 id */
+
+  function locale() { return lang === "zh" ? "zh-TW" : "en-US"; }
+  function timeText(ts) {
+    return t("lastUpdate") + (ts ? new Date(ts).toLocaleString(locale(), { hour12: false }) : t("never"));
+  }
+  function sortedItems(key) {
+    return S.cells[key].items.slice().sort(function (a, b) { return SEVERITY[a.state] - SEVERITY[b.state]; });
+  }
+  function safeUrl(u) {
+    if (typeof u !== "string") return null;
+    var s = u.trim();
+    if (!s || /[\u0000-\u001f\u007f]/.test(s)) return null;
+    if (/^\\/.test(s) || /^\/[\\\/]/.test(s)) return null;
+    if (/^[a-z][a-z0-9+.\-]*:/i.test(s) && !/^(https?|file):/i.test(s)) return null;
+    try {
+      var p = new URL(s, location.href).protocol;
+      return (p === "http:" || p === "https:" || p === "file:") ? s : null;
+    } catch (e) { return null; }
+  }
+
+  function select(key) {
+    var changed = selected !== key;
+    selected = key;
+    if (changed) { itemForm.hidden = true; editing = null; }
+    var first = sortedItems(key)[0];
+    flagged = first && (first.state === "stuck" || first.state === "wait") ? first.id : null;
+    if (changed) { noteInput.blur(); }
+    render();
+    var target = flagged ? document.querySelector(".item.flag") : ctl;
+    if (target && target.scrollIntoView) target.scrollIntoView({ block: flagged ? "center" : "nearest", behavior: "auto" });
+  }
+
+  function renderPanel() {
+    ctl.hidden = !selected;
+    if (!selected) return;
+    var key = selected, cell = S.cells[key], isSupport = key === "support";
+    var n = isSupport ? null : String(parseInt(key, 10));
+
+    document.getElementById("ctlName").textContent =
+      isSupport ? t("support") + "　" + SUPPORT : CELLS[n - 1].name + "・" + n;
+
+    var tabs = document.getElementById("ctlTabs");
+    clear(tabs);
+    tabs.hidden = !(n === "1" && TWO);
+    if (!tabs.hidden) ["1a", "1b"].forEach(function (k, i) {
+      var b = h("button", "chip s-" + shown(k).state + (k === key ? " on" : ""), LIGHTS[i] + "　" + shown(k).label, tabs);
+      b.addEventListener("click", function () { select(k); });
+    });
+
+    var states = document.getElementById("ctlStates");
+    clear(states);
+    var current = stateOf(key), locked = cell.items.length > 0;
+    Object.keys(LABEL).forEach(function (s) {
+      var b = h("button", "chip s-" + s + (s === current ? " on" : ""), LABEL[s], states);
+      b.disabled = locked;
+      b.setAttribute("aria-pressed", s === current ? "true" : "false");
+      b.addEventListener("click", function () {
+        cell.state = s; cell.updated = Date.now(); save(); render();
+      });
+    });
+    var hint = locked ? t("hintLocked") : "";
+    if (S.vote && +n <= 3) hint += t("hintVote");
+    document.getElementById("ctlHint").textContent = hint;
+
+    if (document.activeElement !== noteInput) noteInput.value = cell.note;
+    document.getElementById("ctlTime").textContent = timeText(cell.updated) + (isStale(key) ? t("staleHint") : "");
+
+    var box = document.getElementById("items");
+    clear(box);
+    if (!cell.items.length) h("div", "small", t("noItems"), box);
+    sortedItems(key).forEach(function (item) {
+      var title = item.title || t("untitled");
+      var d = h("div", "item " + item.state + (item.id === flagged ? " flag" : ""), null, box);
+      var top = h("div", "", null, d);
+      h("span", "chip s-" + item.state, LABEL[item.state], top);
+      h("span", "", title, top);
+      if (item.why) h("div", "", t("why") + item.why, d);
+      if (item.need) h("div", "", t("need") + item.need, d);
+      var bar = h("div", "bar", null, d);
+      var url = safeUrl(item.url);
+      if (url) {
+        var a = h("a", "btn", t("open"), bar);
+        a.href = url; a.target = "_blank"; a.rel = "noopener noreferrer";
+      } else if (item.url) {
+        h("span", "small", t("badLink") + item.url, bar);
+      }
+      h("button", "", t("edit"), bar).addEventListener("click", function () { openForm(item); });
+      h("button", "", t("del"), bar).addEventListener("click", function () {
+        if (!window.confirm(t("confirmDelete", title))) return;
+        cell.items = cell.items.filter(function (i) { return i.id !== item.id; });
+        cell.updated = Date.now(); save(); render();
+      });
+    });
+  }
+
+  function field(id) { return document.getElementById(id); }
+  function openForm(item) {
+    editing = item ? item.id : null;
+    field("fTitle").value = item ? item.title : "";
+    field("fState").value = item ? item.state : "busy";
+    field("fWhy").value = item ? item.why : "";
+    field("fNeed").value = item ? item.need : "";
+    field("fUrl").value = item ? item.url : "";
+    itemForm.hidden = false;
+    field("fTitle").focus();
+  }
+  var idSeq = 0;
+  function newId() { return "i" + Date.now().toString(36) + "-" + (idSeq++) + Math.random().toString(36).slice(2, 6); }
+
+  field("itemAdd").addEventListener("click", function () { openForm(null); });
+  field("itemCancel").addEventListener("click", function () { itemForm.hidden = true; editing = null; });
+  itemForm.addEventListener("submit", function (e) {
+    e.preventDefault();
+    var cell = S.cells[selected];
+    var title = field("fTitle").value.trim();
+    if (!cell || !title) return;
+    var url = field("fUrl").value.trim();
+    if (url && !safeUrl(url)) { toast(t("linkRule")); return; }
+    var data = { title: title, state: field("fState").value, why: field("fWhy").value.trim(),
+                 need: field("fNeed").value.trim(), url: url };
+    var old = cell.items.filter(function (i) { return i.id === editing; })[0];
+    if (old) Object.keys(data).forEach(function (k) { old[k] = data[k]; });
+    else { data.id = newId(); data.src = "manual"; cell.items.push(data); }
+    cell.updated = Date.now(); itemForm.hidden = true; editing = null;
+    save(); render();
+  });
+
+  noteInput.addEventListener("input", function () {
+    var cell = S.cells[selected];
+    if (!cell) return;
+    cell.note = noteInput.value; cell.updated = Date.now(); save();
+    field("ctlTime").textContent = timeText(cell.updated);
+    renderList();
+  });
+  field("ctlClose").addEventListener("click", function () { selected = null; render(); });
+
+  /* ============ 提訴 ============ */
+  /* S.vote 是目前這案：這一輪的票在最外層，之前的輪次在 earlier。S.past 是結掉的案子。
+     過去的輪次自己記著當時的席位（seats），之後改陣容不影響舊紀錄。 */
+  var voteBox = field("voteBox");
+  var ROUND_FIELDS = ["votes", "reasons", "replies"];
+  var editSeat = {};     /* 按了「修改」的席位 */
+  var seatViews = {};
+  var showRounds = false, showPast = false, openPast = null;
+
+  function caseNumber(no) { return no < 1000 ? ("00" + no).slice(-3) : String(no); }
+  /* 舊版紀錄的席位自己帶著 role 字串，照原樣顯示；現在的席位由位置決定是哪位賢人 */
+  function seatLabel(s) {
+    if (s.role) return s.role;
+    var g = SAGES[lang][s.n - 1];
+    return t("roleLabel", g.title, g.ask);
+  }
+  function mark(v) { return v === true ? "承認" : v === false ? "否決" : t("notVoted"); }
+  function currentRound() {
+    var v = S.vote, r = { extra: v.extra, seats: [], votes: {}, reasons: {}, replies: {} };
+    CELLS.slice(0, 3).forEach(function (c) {
+      r.seats.push({ n: c.n, name: c.name });
+      if (v.votes[c.n] !== undefined) r.votes[c.n] = v.votes[c.n];
+      if (v.reasons[c.n]) r.reasons[c.n] = v.reasons[c.n];
+      if (v.replies[c.n]) r.replies[c.n] = v.replies[c.n];
+    });
+    return r;
+  }
+  function tally(r) {
+    var yes = 0, no = 0;
+    r.seats.forEach(function (s) {
+      if (r.votes[s.n] === true) yes++;
+      else if (r.votes[s.n] === false) no++;
+    });
+    var all = yes + no === r.seats.length;
+    return { yes: yes, no: no, all: all, pass: all && yes > r.seats.length / 2 };
+  }
+  function verdictWord(x) { return x.pass ? "可決" : "否決"; }
+  function roundText(r, i) {
+    var x = tally(r);
+    var lines = [t("roundTitle", i + 1) + t("colon") +
+                 (x.all ? verdictWord(x) + " " + t("score", x.yes, x.no) : t("unfinished"))];
+    if (r.extra) lines.push(t("newInfoLine") + r.extra);
+    r.seats.forEach(function (s) {
+      var v = r.votes[s.n];
+      lines.push(seatLabel(s) + " " + s.name + t("colon") + mark(v));
+      if (r.reasons[s.n]) lines.push("  " + t("reasonLine") + r.reasons[s.n]);
+      if (v === undefined && r.replies && r.replies[s.n]) lines.push("  " + t("rawReply") + r.replies[s.n]);
+    });
+    return lines.join("\n");
+  }
+  function recordText(c) {
+    return t("caseNo", caseNumber(c.no)) + "\n" + t("questionLine") + c.q + "\n\n" + c.rounds.map(roundText).join("\n\n");
+  }
+  function openRecord() {
+    return { no: S.vote.no, q: S.vote.q, rounds: S.vote.earlier.concat([currentRound()]) };
+  }
+
+  /* ---------- 複製問題 ---------- */
+  function questionText(n) {
+    var v = S.vote, g = SAGES[lang][n - 1], history = [];
+    v.earlier.forEach(function (r, i) {
+      var x = tally(r);
+      if (i === 0) history.push(t("historyHead"));
+      if (r.extra) history.push(TEXT[lang].infoBefore(i + 1, r.extra));
+      history.push(TEXT[lang].historyRound(i + 1, x.all ? verdictWord(x) : t("unfinished")));
+      r.seats.forEach(function (s) {
+        var vote = r.votes[s.n];
+        history.push(TEXT[lang].historySeat(seatLabel(s), s.name,
+          vote === true ? t("approve") : vote === false ? t("reject") : t("notVoted"),
+          r.reasons[s.n]));
+      });
+    });
+    if (v.extra) history.push(TEXT[lang].infoBefore(v.earlier.length + 1, v.extra));
+    return t("questionText", { title: g.title, facet: g.facet, ask: g.ask, q: v.q, history: history });
+  }
+
+  /* ---------- 讀貼回來的回覆 ---------- */
+  var REPLY_LINE = /^(票|投票|vote|理由|reason)\s*[:：]\s*(.*)$/i;
+  function bare(s) {
+    return s.replace(/^[\s「『“"'【\[(（]+|[\s」』”"'】\])）。．.!！,，;；]+$/g, "").toLowerCase();
+  }
+  /* 整個值就是那個詞才算數；其他一律當作讀不出來 */
+  function voteWord(s) {
+    var w = bare(s);
+    if (["承認", "承认", "approve", "approved"].indexOf(w) >= 0) return true;
+    if (["否決", "否决", "reject", "rejected"].indexOf(w) >= 0) return false;
+    return null;
+  }
+  /* 回傳 {vote, reason}；沒讀到的是 null */
+  function parseReply(str) {
+    var lines = String(str)
+      .replace(/[ \t]*[\/／|｜][ \t]*(?=(?:票|理由|vote|reason)\s*[:：])/gi, "\n")
+      .split(/\r?\n/)
+      .map(function (l) {
+        return l.replace(/\*\*|__|`/g, "").replace(/^[\s>#*\-•・|]+/, "").replace(/^\d{1,2}[.)、]\s*/, "").trim();
+      })
+      .filter(Boolean);
+    var votes = [], reason = null;
+    lines.forEach(function (line, i) {
+      var m = REPLY_LINE.exec(line);
+      if (!m) return;
+      var label = m[1].toLowerCase(), value = m[2].trim();
+      if (!value && lines[i + 1] && !REPLY_LINE.test(lines[i + 1])) value = lines[i + 1];
+      if (!value) return;
+      if (/^(一句話?([（(].*)?|one sentence( *\(.*)?|承認或否決|approve or reject)$/i.test(value)) return;   /* 抄回來的格式範例 */
+      if (label === "票" || label === "投票" || label === "vote") votes.push(voteWord(value));
+      else if (reason === null) reason = value;
+    });
+    /* 沒有「票：」這行時，只認整行就是承認／否決的 */
+    if (!votes.length) votes = lines.map(voteWord).filter(function (v) { return v !== null; });
+    var sure = votes.length > 0 && votes.every(function (v) { return v !== null && v === votes[0]; });
+    return { vote: sure ? votes[0] : null, reason: reason };
+  }
+  function takeReply(n, str, pasted) {
+    var v = S.vote, p = parseReply(str);
+    if (p.vote !== null || p.reason !== null) v.reasons[n] = p.reason || "";
+    if (p.vote !== null) { v.votes[n] = p.vote; delete v.replies[n]; }
+    else if (str.trim()) v.replies[n] = str;   /* 讀不出票：留著原文給人看 */
+    else delete v.replies[n];
+    if (!pasted) editSeat[n] = true;           /* 正在打字，別把框收起來 */
+    else if (p.vote !== null) { editSeat[n] = false; seatViews[n].box.value = ""; }
+    save(); paintVote(); render();
+  }
+
+  /* ---------- 畫面 ---------- */
+  function buildSeat(c, parent) {
+    var n = c.n, d = h("div", "seat", null, parent), view = {};
+    h("div", "role", SAGES[lang][n - 1].title, d);
+    h("div", "ask", SAGES[lang][n - 1].ask, d);
+    h("div", "who", c.name, d);
+    view.ballot = h("div", "ballot kanji", null, d);
+    view.changed = h("div", "changed", null, d);
+    var pick = view.pick = h("div", "pick", null, d);
+    view.yes = h("button", "yes", t("approve"), pick);
+    view.no = h("button", "no", t("reject"), pick);
+    view.warn = h("div", "warn", null, d);
+    view.reasonIn = h("input", "", null, d);
+    view.reasonIn.placeholder = t("reasonHint");
+    view.reasonIn.setAttribute("aria-label", t("reasonHint"));
+    view.why = h("div", "why", null, d);
+    view.copy = h("button", "", t("copyQuestion"), d);
+    view.box = h("textarea", "", null, d);
+    view.box.rows = 3;
+    view.box.placeholder = t("pasteHint");
+    view.box.setAttribute("aria-label", c.name + " " + t("pasteHint"));
+    view.box.value = S.vote.replies[n] || "";
+    view.edit = h("button", "link", null, d);
+
+    [[view.yes, true], [view.no, false]].forEach(function (b) {
+      b[0].addEventListener("click", function () {
+        S.vote.votes[n] = b[1];
+        delete S.vote.replies[n];
+        view.box.value = "";
+        save(); paintVote(); render();
+      });
+    });
+    view.reasonIn.addEventListener("input", function () {
+      S.vote.reasons[n] = view.reasonIn.value; save(); paintVote();
+    });
+    view.copy.addEventListener("click", function () {
+      copy(questionText(n), t("copiedQuestion", c.name));
+    });
+    view.box.addEventListener("focus", function () { view.box.select(); });
+    view.box.addEventListener("input", function (e) {
+      takeReply(n, view.box.value, /^insert(FromPaste|FromDrop|ReplacementText)/.test((e && e.inputType) || ""));
+    });
+    view.edit.addEventListener("click", function () { editSeat[n] = !editSeat[n]; paintVote(); });
+    seatViews[n] = view;
+  }
+  function previousVote(n) {
+    var r = S.vote.earlier[S.vote.earlier.length - 1];
+    return r ? r.votes[n] : undefined;
+  }
+  function setValue(input, value) { if (document.activeElement !== input) input.value = value; }
+  function paintSeat(c) {
+    var n = c.n, view = seatViews[n], v = S.vote;
+    var vote = v.votes[n], voted = vote !== undefined, open = !voted || !!editSeat[n], typing = voted && open;
+    var reason = v.reasons[n] || "";
+
+    view.ballot.hidden = open;
+    view.ballot.className = "ballot kanji " + (vote ? "yes" : "no");
+    view.ballot.textContent = voted ? mark(vote) : "";
+    var before = previousVote(n);
+    view.changed.hidden = !(voted && before !== undefined && before !== vote);
+    view.changed.textContent = view.changed.hidden ? "" : t("changed") + mark(before) + " → " + mark(vote);
+
+    view.pick.hidden = !open;
+    view.yes.className = "yes kanji" + (vote === true ? " on" : "");
+    view.no.className = "no kanji" + (vote === false ? " on" : "");
+    view.yes.setAttribute("aria-pressed", vote === true ? "true" : "false");
+    view.no.setAttribute("aria-pressed", vote === false ? "true" : "false");
+    view.warn.hidden = !(open && v.replies[n]);
+    view.warn.textContent = view.warn.hidden ? "" : (voted ? t("unreadKept", mark(vote)) : t("unreadNone"));
+
+    view.reasonIn.hidden = !typing;
+    setValue(view.reasonIn, reason);
+    view.why.hidden = typing || !reason;
+    view.why.textContent = reason;
+
+    view.copy.hidden = view.box.hidden = !open;
+    view.edit.hidden = !voted;
+    view.edit.textContent = t(open ? "doneSeat" : "editSeat");
+  }
+  function paintVerdict() {
+    var v = S.vote, r = currentRound(), x = tally(r);
+    field("verdict").hidden = !x.all;
+    field("stampBox").className = "verdict-stamp kanji" + (x.pass ? "" : " fail");
+    field("result").textContent = x.all ? verdictWord(x) : "";
+    field("score").textContent = x.all ? t("score", x.yes, x.no) : "";
+    field("progress").hidden = x.all;
+    field("progress").textContent = t("progress", x.yes + x.no, 3);
+    field("newInfo").hidden = field("voteAgain").hidden = !x.all;
+
+    var line = field("roundsLine");
+    line.hidden = !v.earlier.length;
+    line.textContent = v.earlier.concat([r]).map(function (round, i) {
+      var y = tally(round);
+      return t("roundTitle", i + 1) + " " + (y.all ? verdictWord(y) : "審議中");
+    }).join(" → ") + (showRounds ? "　▾" : "　▸");
+    line.setAttribute("aria-expanded", showRounds ? "true" : "false");
+    field("roundsDetail").hidden = !(showRounds && v.earlier.length);
+    field("roundsDetail").textContent = v.earlier.map(roundText).join("\n\n");
+  }
+  function paintVote() {
+    CELLS.slice(0, 3).forEach(paintSeat);
+    paintVerdict();
+  }
+  function renderPast() {
+    var toggle = field("pastToggle"), list = field("pastList");
+    toggle.hidden = !S.past.length;
+    toggle.textContent = (showPast ? "▾ " : "▸ ") + t("past", S.past.length);
+    toggle.setAttribute("aria-expanded", showPast ? "true" : "false");
+    list.hidden = !(showPast && S.past.length);
+    clear(list);
+    S.past.slice().reverse().forEach(function (c) {
+      var d = h("div", "past", null, list), x = tally(c.rounds[c.rounds.length - 1]), open = openPast === c.no;
+      h("button", "link", (open ? "▾ " : "▸ ") + t("caseNo", caseNumber(c.no)) + "　" + c.q + "　" +
+        (x.all ? verdictWord(x) : t("unfinished")), d)
+        .addEventListener("click", function () { openPast = open ? null : c.no; renderPast(); });
+      if (!open) return;
+      h("div", "record", recordText(c), d);
+      var bar = h("div", "bar", null, d);
+      h("button", "", t("continueCase"), bar).addEventListener("click", function () { continueCase(c); });
+      h("button", "", t("copyCase"), bar).addEventListener("click", function () { copy(recordText(c), t("copiedRecord")); });
+      h("button", "", t("deleteCase"), bar).addEventListener("click", function () {
+        if (!window.confirm(t("confirmDeleteCase", caseNumber(c.no)))) return;
+        S.past = S.past.filter(function (other) { return other !== c; });
+        openPast = null; save(); renderPast();
+      });
+    });
+  }
+  function renderVote() {
+    var v = S.vote, voters = field("voters");
+    field("voteForm").hidden = !!v;
+    field("voteRun").hidden = !v;
+    field("recordCopy").hidden = !v;
+    clear(voters);
+    seatViews = {};
+    if (v) {
+      field("caseNo").textContent = t("caseNo", caseNumber(v.no));
+      field("voteQuestion").textContent = v.q;
+      field("voteExtra").textContent = v.extra ? t("newInfoLine") + v.extra : "";
+      field("newInfo").value = v.draft;
+      CELLS.slice(0, 3).forEach(function (c) { buildSeat(c, voters); });
+      paintVote();
+    }
+    renderPast();
+  }
+
+  /* ---------- 開案、再審、結案 ---------- */
+  function freshCase(no, q, earlier) {
+    return { no: no, q: q, votes: {}, reasons: {}, replies: {}, extra: "", draft: "", earlier: earlier };
+  }
+  function resetSeats() { editSeat = {}; showRounds = false; }
+  function openVote() {
+    voteBox.hidden = false;
+    renderVote();
+    if (voteBox.scrollIntoView) voteBox.scrollIntoView({ block: "nearest" });
+    if (!S.vote) field("question").focus({ preventScroll: true });
+  }
+  /* 結掉的案子重新打開：三席沒換人就接著最後一輪，否則開新的一輪（舊輪次都留著） */
+  function continueCase(c) {
+    if (S.vote) { toast(t("closeFirst")); return; }
+    var rounds = c.rounds.slice(), last = rounds[rounds.length - 1];
+    var same = last.seats.length === 3 && last.seats.every(function (s, i) { return !s.role && s.name === CELLS[i].name; });
+    if (same) rounds.pop();
+    var v = freshCase(c.no, c.q, rounds);
+    if (same) {
+      v.extra = last.extra || "";
+      ROUND_FIELDS.forEach(function (f) {
+        Object.keys(plain(last[f])).forEach(function (k) { v[f][k] = last[f][k]; });
+      });
+    }
+    S.vote = v;
+    S.past = S.past.filter(function (other) { return other !== c; });
+    openPast = null; resetSeats();
+    save(); renderVote(); render();
+    if (voteBox.scrollIntoView) voteBox.scrollIntoView({ block: "nearest" });
+  }
+  field("btnVote").addEventListener("click", openVote);
+  field("voteClose").addEventListener("click", function () { voteBox.hidden = true; });
+  field("voteForm").addEventListener("submit", function (e) {
+    e.preventDefault();
+    var q = field("question").value.trim();
+    if (!q || S.vote) return;
+    S.vote = freshCase(S.nextNo++, q, []);
+    resetSeats();
+    save(); renderVote(); render();
+  });
+  field("newInfo").addEventListener("input", function () {
+    if (S.vote) { S.vote.draft = field("newInfo").value; save(); }
+  });
+  field("newInfo").addEventListener("keydown", function (e) {
+    if (e.key === "Enter" && !e.isComposing) { e.preventDefault(); reviewAgain(); }
+  });
+  function reviewAgain() {
+    if (!S.vote) return;
+    var r = currentRound();
+    if (!tally(r).all) return;
+    var next = freshCase(S.vote.no, S.vote.q, S.vote.earlier.concat([r]));
+    next.extra = field("newInfo").value.trim();
+    S.vote = next;
+    resetSeats();
+    save(); renderVote(); render();
+  }
+  field("voteAgain").addEventListener("click", reviewAgain);
+  field("voteEnd").addEventListener("click", function () {
+    if (!S.vote) return;
+    var record = openRecord(), last = record.rounds[record.rounds.length - 1];
+    /* 按了再審但什麼都還沒填的空輪次不留 */
+    if (record.rounds.length > 1 && !last.extra && !Object.keys(last.votes).length &&
+        !Object.keys(last.reasons).length && !Object.keys(last.replies).length) record.rounds.pop();
+    S.past.push(record);
+    S.vote = null; field("question").value = ""; resetSeats();
+    save(); renderVote(); render();
+  });
+  field("roundsLine").addEventListener("click", function () { showRounds = !showRounds; paintVerdict(); });
+  field("pastToggle").addEventListener("click", function () { showPast = !showPast; renderPast(); });
+  field("recordCopy").addEventListener("click", function () {
+    if (S.vote) copy(recordText(openRecord()), t("copiedRecord"));
+  });
+
+  /* ============ 展示（10 秒，不改任何資料） ============ */
+  field("btnDemo").addEventListener("click", function () {
+    if (demo) return;
+    var btn = field("btnDemo");
+    btn.disabled = true;
+    demo = { lit: 0, stamped: false };
+    lastSeal = "審議中";
+    render();
+    if (svg.scrollIntoView) svg.scrollIntoView({ block: "nearest" });
+    CELLS.forEach(function (c, i) {
+      setTimeout(function () { demo.lit = i + 1; render(); }, 3000 + i * (4500 / N));
+    });
+    setTimeout(function () { demo.stamped = true; render(); }, 8000);
+    setTimeout(function () {
+      demo = null; lastSeal = null; btn.disabled = false; render();
+    }, 10000);
+  });
+
+  /* ============ 複製 ============ */
+  var toastTimer = null;
+  function toast(msg) {
+    var box = field("toast");
+    box.textContent = msg; box.hidden = false;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { box.hidden = true; }, 2500);
+  }
+  function copy(str, okMsg) {
+    function fallback() {
+      var area = document.createElement("textarea");
+      area.value = str;
+      area.setAttribute("readonly", "");
+      area.style.position = "fixed"; area.style.opacity = "0";
+      document.body.appendChild(area);
+      area.select();
+      var ok = false;
+      try { ok = document.execCommand("copy"); } catch (e) { ok = false; }
+      document.body.removeChild(area);
+      if (ok) { toast(okMsg); return; }
+      field("manual").hidden = false;
+      field("manualText").value = str;
+      field("manualText").select();
+      if (field("manual").scrollIntoView) field("manual").scrollIntoView({ block: "nearest" });
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(str).then(function () { toast(okMsg); }, fallback);
+    } else fallback();
+  }
+  field("manualClose").addEventListener("click", function () { field("manual").hidden = true; });
+
+  /* ============ 回報規則 ============ */
+  function statusPath() {
+    if (location.protocol !== "file:") return null;
+    var p = new URL("status.js", location.href).pathname;
+    try { p = decodeURIComponent(p); } catch (e) { /* 保留原樣 */ }
+    if (/^\/[A-Za-z]:/.test(p)) p = p.slice(1);
+    if (location.host) p = "//" + location.host + p;
+    return p;
+  }
+  function rulesText(target) {
+    var path = statusPath() || t("noPath");
+    var table = KEYS.map(function (k) { return "  \"" + k + "\" = " + nameOf(k); }).join("\n");
+    var who = target ? t("youAre", nameOf(target), target) : t("findYours") + "\n" + table;
+    return TEXT[lang].rules(who, path, target || KEYS[0]);
+  }
+  var rulesFor = field("rulesFor");
+  function fillRulesFor(keep) {
+    clear(rulesFor);
+    h("option", "", t("rulesAll"), rulesFor).value = "";
+    KEYS.forEach(function (k) { h("option", "", t("rulesOne", nameOf(k), k), rulesFor).value = k; });
+    rulesFor.value = (keep && KEYS.indexOf(keep) >= 0) ? keep : "";
+  }
+  field("btnRules").addEventListener("click", function () {
+    copy(rulesText(rulesFor.value), t("copiedRules"));
+  });
+
+  /* ============ 設定 ============ */
+  var setupBox = field("setup");
+  var draft = null;   /* [{from: 原本是第幾格（從 0 算），新增的是 null, name}] */
+
+  function openSetup() {
+    draft = CELLS.map(function (c, i) { return { from: i, name: c.name }; });
+    field("light0").value = LIGHTS[0] || "";
+    field("light1").value = LIGHTS[1] || "";
+    field("supportInput").value = SUPPORT;
+    setupBox.hidden = false;
+    renderRows();
+    if (setupBox.scrollIntoView) setupBox.scrollIntoView({ block: "nearest" });
+  }
+  function closeSetup() { setupBox.hidden = true; draft = null; }
+  function renderRows() {
+    var box = field("setupRows");
+    clear(box);
+    if (!draft) return;
+    draft.forEach(function (row, i) {
+      var line = h("div", "row", null, box);
+      h("span", "num", String(i + 1), line);
+      var input = h("input", "", null, line);
+      input.value = row.name;
+      input.autocomplete = "off";
+      input.setAttribute("aria-label", t("aiName", i + 1));
+      input.addEventListener("input", function () { row.name = input.value; });
+      function tool(sign, label, disabled, fn) {
+        var b = h("button", "", sign, line);
+        b.title = label;
+        b.setAttribute("aria-label", label + " " + (i + 1));
+        b.disabled = disabled;
+        b.addEventListener("click", function () { fn(); renderRows(); });
+      }
+      function swap(j) { draft[i] = draft[j]; draft[j] = row; }
+      tool("↑", t("up"), i === 0, function () { swap(i - 1); });
+      tool("↓", t("down"), i === draft.length - 1, function () { swap(i + 1); });
+      tool("✕", t("remove"), draft.length <= 3, function () { draft.splice(i, 1); });
+    });
+    field("aiAdd").disabled = draft.length >= 6;
+  }
+
+  function hasData(cell) { return !!cell && (cell.items.length > 0 || cell.note !== "" || cell.state !== "idle"); }
+  /* 兩顆燈併成一格：事項和說明都留著 */
+  function mergeCells(parts) {
+    if (parts.length === 1) return parts[0];
+    return {
+      state: worst(parts.map(function (p) {
+        return p.items.length ? worst(p.items.map(function (i) { return i.state; })) : p.state;
+      })),
+      note: parts.map(function (p) { return p.note; }).filter(Boolean).join(" / "),
+      items: parts[0].items.concat(parts[1].items),
+      updated: Math.max(parts[0].updated, parts[1].updated)
+    };
+  }
+  /* 狀態、事項跟著那一列走：改名、換順序都不會弄丟。票是「某位賢人由某個 AI」投的，換人演就清掉那一席。 */
+  function applySetup(names, lights, support) {
+    var old = CELLS.map(function (c) {
+      return { cells: keysOf(c.n).map(function (k) { return S.cells[k]; }) };
+    });
+    var oldKeys = KEYS.slice(), oldSupport = SUPPORT ? S.cells.support : null;
+    var isDefaultLights = JSON.stringify(lights) === JSON.stringify(defaultLights(lang));
+    S.setup = { names: names, lights: isDefaultLights ? null : lights, support: support };
+    configure();
+
+    var cells = {};
+    Object.keys(S.cells).forEach(function (k) { if (oldKeys.indexOf(k) < 0) cells[k] = S.cells[k]; });
+    draft.forEach(function (row, j) {
+      var n = String(j + 1);
+      var from = row.from === null ? null : old[row.from];
+      var parts = from ? from.cells : [blankCell()];
+      if (j === 0 && TWO) { cells["1a"] = parts[0]; cells["1b"] = parts[1] || blankCell(); }
+      else cells[n] = mergeCells(parts);
+      if (S.vote && j < 3 && row.from !== j) ROUND_FIELDS.forEach(function (f) { delete S.vote[f][n]; });
+    });
+    if (SUPPORT) cells.support = oldSupport || blankCell();
+    else delete cells.support;
+    S.cells = cells;
+    editSeat = {};
+    normalizeCells();
+  }
+
+  field("btnSetup").addEventListener("click", openSetup);
+  field("setupClose").addEventListener("click", closeSetup);
+  field("setupCancel").addEventListener("click", closeSetup);
+  field("aiAdd").addEventListener("click", function () {
+    if (!draft || draft.length >= 6) return;
+    draft.push({ from: null, name: "" });
+    renderRows();
+    var inputs = field("setupRows").querySelectorAll("input");
+    inputs[inputs.length - 1].focus();
+  });
+  field("setupForm").addEventListener("submit", function (e) {
+    e.preventDefault();
+    if (!draft) return;
+    var names = draft.map(function (r) { return r.name.trim(); });
+    if (names.some(function (s) { return !s; })) { toast(t("needName")); return; }
+    var lights = [field("light0").value, field("light1").value]
+      .filter(function (s) { return !isNone(s); }).map(function (s) { return s.trim(); });
+    var support = field("supportInput").value.trim();
+    if (isNone(support)) support = "";
+
+    var kept = draft.map(function (r) { return r.from; });
+    var lost = CELLS.filter(function (c, i) {
+      return kept.indexOf(i) < 0 && keysOf(c.n).some(function (k) { return hasData(S.cells[k]); });
+    }).map(function (c) { return c.name; });
+    if (SUPPORT && !support && hasData(S.cells.support)) lost.push(SUPPORT);
+    if (lost.length && !window.confirm(t("confirmRemove", lost.join(t("listSep"))))) return;
+    var recast = !!S.vote && [0, 1, 2].some(function (i) {
+      return draft[i].from !== i && ROUND_FIELDS.some(function (f) { return !!S.vote[f][i + 1] || S.vote[f][i + 1] === false; });
+    });
+    if (recast && !window.confirm(t("confirmRecast"))) return;
+
+    applySetup(names, lights, support);
+    selected = null; editing = null; flagged = null; itemForm.hidden = true; lastSeal = null;
+    closeSetup();
+    fillRulesFor("");
+    save(); renderVote(); render(); renderSync();
+    toast(t("setupSaved"));
+  });
+
+  /* ============ 切換語言 ============ */
+  function applyLang() {
+    document.documentElement.lang = lang === "zh" ? "zh-Hant" : "en";
+    Array.prototype.forEach.call(document.querySelectorAll("[data-i18n]"), function (node) {
+      node.textContent = t(node.getAttribute("data-i18n"));
+    });
+    Array.prototype.forEach.call(field("fState").options, function (o) { o.textContent = LABEL[o.value]; });
+    svg.setAttribute("aria-label", t("panel"));
+    field("newInfo").placeholder = t("newInfo");
+    field("newInfo").setAttribute("aria-label", t("newInfo"));
+    rulesFor.setAttribute("aria-label", t("rulesForLabel"));
+    var b = field("btnLang");
+    b.textContent = t("otherLang");
+    b.lang = lang === "zh" ? "en" : "zh-Hant";
+    fillRulesFor(rulesFor.value);
+    renderRows();
+  }
+  field("btnLang").addEventListener("click", function () {
+    var before = defaultLights(lang);
+    S.lang = lang === "zh" ? "en" : "zh";
+    save();
+    configure();
+    /* 設定開著、小燈名字還是預設值時，跟著換語言 */
+    if (draft && field("light0").value === (before[0] || "") && field("light1").value === (before[1] || "")) {
+      var after = defaultLights(lang);
+      field("light0").value = after[0] || "";
+      field("light1").value = after[1] || "";
+    }
+    applyLang(); renderVote(); render(); renderSync();
+  });
+
+  /* ============ MAGI.set 與 status.js ============ */
+  function targets(key) {
+    key = String(key);
+    if (key === "support") return SUPPORT ? ["support"] : [];
+    if (key === "1a") return TWO ? ["1a"] : ["1"];
+    if (key === "1b") return TWO ? ["1b"] : [];
+    if (!/^[1-6]$/.test(key) || +key > N) return [];
+    return keysOf(key);   /* 兩顆燈時寫 "1" 代表兩顆一起 */
+  }
+  function cleanItems(items, src) {
+    return items.filter(function (i) { return i && typeof i === "object"; }).map(function (i) {
+      function str(v) { return (typeof v === "string" || typeof v === "number") ? String(v) : ""; }
+      return { id: newId(), src: src, title: str(i.title),
+               state: ITEM_STATES.indexOf(i.state) >= 0 ? i.state : "busy",
+               why: str(i.why), need: str(i.need), url: str(i.url) };
+    });
+  }
+  /* note、items 傳 undefined 代表不動。自己手動新增的事項永遠保留。
+     src 是 "file"（status.js）時只換掉 status.js 之前寫的事項。 */
+  function apply(key, state, note, items, src) {
+    var list = targets(key);
+    if (!list.length) return false;
+    if (state !== undefined && state !== null && (typeof state !== "string" || !has(LABEL, state))) return false;
+    list.forEach(function (k, index) {
+      var cell = S.cells[k];
+      if (state) cell.state = state;
+      if (note !== undefined && note !== null) cell.note = String(note);
+      if (Array.isArray(items)) {
+        var keep = cell.items.filter(function (i) { return src === "file" ? i.src !== "file" : i.src === "manual"; });
+        cell.items = (index === 0 ? cleanItems(items, src) : []).concat(keep);
+      }
+      cell.updated = Date.now();
+    });
+    return true;
+  }
+
+  window.MAGI = {
+    set: function (key, state, note, items) {
+      var ok = apply(key, state, note, items, "api");
+      if (ok) { save(); render(); }
+      else console.warn("MAGI.set: unknown block id or status", key, state);
+      return ok;
+    }
+  };
+
+  function applyFile(data) {
+    var changed = false, bad = [];
+    Object.keys(data).sort().forEach(function (key) {
+      var entry = data[key];
+      if (!entry || typeof entry !== "object") return;
+      var sig = JSON.stringify(entry);
+      if (S.fileSig[key] === sig) return;   /* 這一格沒變，不蓋掉手動改的 */
+      /* 檔案裡的一格是完整內容：沒寫 note、items 就是沒有 */
+      if (apply(key, entry.state, typeof entry.note === "string" ? entry.note : "",
+                Array.isArray(entry.items) ? entry.items : [], "file")) {
+        S.fileSig[key] = sig;
+        changed = true;
+      } else bad.push(key);
+    });
+    if (changed) { save(); render(); }
+    return bad;
+  }
+
+  var sync = null;   /* 上次讀 status.js 的結果：{kind, at, bad} */
+  function renderSync() {
+    var msg = "";
+    if (sync && sync.kind === "read") msg = t("syncRead", sync.at.toLocaleTimeString(locale(), { hour12: false }), sync.bad);
+    else if (sync) msg = t(sync.kind);
+    field("sync").textContent = (storageOK ? "" : t("noStore")) + msg;
+  }
+  function setSync(value) { sync = value; renderSync(); }
+  function poll(withQuery) {
+    var s = document.createElement("script");
+    s.src = withQuery ? "status.js?t=" + Date.now() : "status.js";
+    s.onload = function () {
+      s.remove();
+      var data = window.MAGI_STATUS;
+      window.MAGI_STATUS = undefined;
+      if (data && typeof data === "object") {
+        try {
+          var bad = applyFile(data);
+          setSync({ kind: "read", at: new Date(), bad: bad });
+        } catch (e) { setSync({ kind: "syncBroken" }); }
+      } else setSync({ kind: "syncUnreadable" });
+    };
+    s.onerror = function () {
+      s.remove();
+      if (withQuery) poll(false); else setSync(null);
+    };
+    window.MAGI_STATUS = undefined;
+    document.head.appendChild(s);
+  }
+
+  /* ============ 啟動 ============ */
+  function render() {
+    renderSVG();
+    renderList();
+    renderPanel();
+  }
+  if (S.vote) { voteBox.hidden = false; }
+  applyLang();
+  renderVote();
+  render();
+  setSync(null);
+  poll(true);
+  /* 時間到了才會變「沒更新」，所以名單有變就重畫 */
+  var staleSig = KEYS.filter(isStale).join();
+  setInterval(function () {
+    var sig = KEYS.filter(isStale).join();
+    if (sig !== staleSig) { staleSig = sig; render(); }
+    poll(true);
+  }, 15000);
+})();
+</script>
+</body>
+</html>
