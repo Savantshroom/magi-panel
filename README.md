@@ -68,9 +68,11 @@ Or paste this into an AI that can open web pages:
 想自己來 / By hand:
 
 1. 建表。在 Claude 裡開（完整模式）就按「設定」→「直接幫我建表」，一步建在你自己的雲端硬碟。其他情況按「複製建表指令」貼給一個能寫 Google 試算表的 AI，或自己開 sheets.new 貼上「複製空白表格」。Create the sheet. Opened in Claude (full mode), Settings → "Create the sheet for me" does it in one step, in your own Drive. Otherwise give "Copy sheet-setup prompt" to an AI that can write Google Sheets, or paste the blank table into sheets.new yourself.
-2. 把表的連結貼回「設定」、儲存。Paste the sheet link into Settings and save.
-3. 按「複製接入 prompt」，分別貼給每個 AI。它會先在表上寫一列測試，寫不進去會照實說。Press "Copy connect prompt" and give it to each AI. It writes a test row first and tells you if it can't.
-4. 之後：在表上新增 state 是 `todo` 的一列就是派工；回覆寫在 `answer` 欄。表上新出現的 AI 會自動加一格，最多六格。After that, a new `todo` row is a job; reply in the `answer` column. New AIs on the sheet get their own block, up to six.
+2. 用瀏覽器或手機開面板的話：自己把表的共用設成「知道連結的任何人」可檢視（拿到連結的人看得到整張表）。Claude 完整模式不用。In a browser or on a phone: set the sheet to "Anyone with the link: Viewer" yourself (anyone with the link can read all of it). Not needed in Claude full mode.
+3. 把表的連結貼回「設定」、儲存。Paste the sheet link into Settings and save.
+4. 每個 AI 要各自能寫 Google 試算表（ChatGPT 接 Google Drive 應用程式、Claude 接 Google 試算表連接器、Gemini 切「自動」）。Each AI needs its own way to write Google Sheets (ChatGPT: the Google Drive app; Claude: the Google Sheets connector; Gemini: Auto mode).
+5. 按「複製接入 prompt」，分別貼給每個 AI。它會先在表上寫一列測試，寫不進去會照實說。Press "Copy connect prompt" and give it to each AI. It writes a test row first and tells you if it can't.
+6. 之後：在表上新增 state 是 `todo` 的一列就是派工；回覆寫在 `answer` 欄。表上新出現的 AI 會自動加一格，最多六格。After that, a new `todo` row is a job; reply in the `answer` column. New AIs on the sheet get their own block, up to six.
 
 另外兩個功能 / Two more things:
 
@@ -82,7 +84,7 @@ Or paste this into an AI that can open web pages:
 - **直接用瀏覽器開（看板）/ In a browser (board):** 只能讀，表要設成「知道連結的任何人」可檢視。Read-only; the sheet must be viewable by anyone with the link.
 - **交給你的 Claude 發布成 artifact（完整）/ As a Claude artifact (full):** 用你自己的 Google 試算表連接器，能在面板上派工、回覆、標完成、在討論留言，表也不用公開；「直接幫我建表」還需要 Google 雲端硬碟連接器。第一次讀表時 Claude 會問能不能用連接器。Uses your own Google Sheets connector, so you can dispatch, reply, mark done and post to Talk from the panel, and the sheet can stay private. Claude asks for the connector the first time it reads the sheet. "Create the sheet for me" also needs the Google Drive connector.
 
-實測過的 / Tried so far: Muse、Gemini 都能自己領工作、做完、寫回表上；Claude 用 Google 試算表連接器讀寫也試過。ChatGPT 還沒測。**Gemini 要切到「自動」模式**，在「深入分析」模式它會說自己做不到。Muse and Gemini each claimed a job, did it and wrote back; Claude read and wrote through its Google Sheets connector. ChatGPT not tested yet. **Switch Gemini to Auto mode**; in its deep-analysis mode it says it can't.
+實測過的 / Tried so far: Muse、Gemini 都能自己領工作、做完、寫回表上；Claude 用 Google 試算表連接器讀寫也試過。ChatGPT 還沒拿這套實測（[OpenAI 說明](https://help.openai.com/en/articles/10929079-google-drive-app-and-setup-in-chatgpt)它的 Google Drive 應用程式可以改試算表，可能要先開啟、寫入前會問你）。**Gemini 要切到「自動」模式**，在「深入分析」模式它會說自己做不到。Muse and Gemini each claimed a job, did it and wrote back; Claude read and wrote through its Google Sheets connector. ChatGPT not tried with this yet (OpenAI says its Google Drive app can edit Sheets; you may need to enable it and confirm writes). **Switch Gemini to Auto mode**; in its deep-analysis mode it says it can't.
 
 做不到的事 / What it can't do:
 
