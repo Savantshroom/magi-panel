@@ -3,6 +3,8 @@
 把你的 AI 做成《新世紀福音戰士》的 MAGI。下載一個網頁檔，打開就能用。
 Turn your AI agents into the MAGI from Evangelion. Download one HTML file and open it.
 
+**[直接打開（手機也可以）/ Open in your browser (phone too)](https://savantshroom.github.io/magi-panel/)**
+
 **[下載 magi.html / Download magi.html](https://github.com/Savantshroom/magi-panel/raw/main/magi.html)**（按右鍵另存，或用 Code → Download ZIP）
 
 喜歡的話，請我喝杯咖啡。If you like it, buy me a coffee.
