@@ -63,6 +63,10 @@ Or paste this into an AI that can open web pages:
 
 每個 AI 把自己的狀態寫到**你自己的**一張 Google 試算表，面板每分鐘讀一次。Each AI writes its status to a Google Sheet **you** own; the panel reads it every minute.
 
+**最快的方法：把 [這段帶路 prompt](SETUP.zh.md) 貼給你的 AI，它會一步步帶你做完。** Quickest: paste [this setup prompt](SETUP.en.md) to your AI and it walks you through it.
+
+想自己來 / By hand:
+
 1. 建表。在 Claude 裡開（完整模式）就按「設定」→「直接幫我建表」，一步建在你自己的雲端硬碟。其他情況按「複製建表指令」貼給一個能寫 Google 試算表的 AI，或自己開 sheets.new 貼上「複製空白表格」。Create the sheet. Opened in Claude (full mode), Settings → "Create the sheet for me" does it in one step, in your own Drive. Otherwise give "Copy sheet-setup prompt" to an AI that can write Google Sheets, or paste the blank table into sheets.new yourself.
 2. 把表的連結貼回「設定」、儲存。Paste the sheet link into Settings and save.
 3. 按「複製接入 prompt」，分別貼給每個 AI。它會先在表上寫一列測試，寫不進去會照實說。Press "Copy connect prompt" and give it to each AI. It writes a test row first and tells you if it can't.

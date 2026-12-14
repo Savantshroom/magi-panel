@@ -511,7 +511,13 @@ var AGENTS = {
           "第一個分頁叫「MAGI」，放下面的內容（CSV；第一列是欄位名稱，照抄不要翻譯）：", "", csv, "",
           "第二個分頁叫「規則」，下面每一行放 A 欄的一列，照抄：", ""].concat(rules, ["",
           "第三個分頁叫「討論」，第一列四格：time、from、to、text，其他留空。", "",
-          "建好後把試算表連結給我。不要改共用設定，也不要公開，那一步我自己做。建不了試算表就直接告訴我。"]).join("\n");
+          "建好後把試算表連結給我。不要改共用設定，也不要公開，那一步我自己做。",
+          "建不了試算表就照實說，然後帶我自己建：開 sheets.new，一次一步，把上面的內容分段給我貼。", "",
+          "表有了以後，一步一步帶我接好，每次只講一步，等我回覆再講下一步：",
+          "1. 我如果是用瀏覽器或手機開面板：教我自己把表的共用設成「知道連結的任何人」可檢視，先提醒我拿到連結的人看得到整張表。面板開在 Claude 裡（完整模式）就跳過。",
+          "2. 打開面板 https://savantshroom.github.io/magi-panel/ →「設定」→ AI 名字照表上的順序填好 → 貼上試算表連結 → 儲存。",
+          "3. 按「複製接入 prompt」，分別貼給每個 AI。每個 AI 要各自接上 Google 試算表（Gemini 先切「自動」模式）。",
+          "4. 確認每個 AI 在表上寫進了測試列，面板一分鐘內有更新。沒看到的就說沒接上，不要當作成功。"]).join("\n");
       },
       sheetRules: function (who, url, sample, every) {
         return ["【接上我的 MAGI 面板】", who, "", "狀態表：", url, "",
@@ -708,7 +714,13 @@ var AGENTS = {
           "First tab, named \"MAGI\": put this in it (CSV; the first row holds column names, copy them as they are):", "", csv, "",
           "Second tab, named \"Rules\": put each line below in its own row of column A, as written:", ""].concat(rules, ["",
           "Third tab, named \"Talk\": first row time, from, to, text; nothing else.", "",
-          "Then give me the link. Do not change its sharing settings or make it public; I will do that myself. If you cannot create sheets, tell me."]).join("\n");
+          "Then give me the link. Do not change its sharing settings or make it public; I will do that myself. If you cannot create sheets, tell me.",
+          "If you can't create sheets, say so, then walk me through making it myself at sheets.new, one step at a time, giving me the content above to paste.", "",
+          "Once the sheet exists, walk me through connecting it, one step per message, waiting for my reply:",
+          "1. If I open the panel in a browser or on my phone: show me how to set sharing to \"Anyone with the link: Viewer\" myself, and warn me that anyone with the link can read the whole sheet. Skip this if the panel is open inside Claude (full mode).",
+          "2. Open https://savantshroom.github.io/magi-panel/ → Settings → enter the AI names in the same order as the sheet → paste the sheet link → Save.",
+          "3. Press \"Copy connect prompt\" and paste it to each AI. Each AI has to connect to Google Sheets itself (switch Gemini to Auto mode first).",
+          "4. Check that each AI wrote its test row and the panel updated within a minute. If one didn't, say it isn't connected; don't assume it worked."]).join("\n");
       },
       sheetRules: function (who, url, sample, every) {
         return ["[Connect to my MAGI panel]", who, "", "Status sheet:", url, "",
